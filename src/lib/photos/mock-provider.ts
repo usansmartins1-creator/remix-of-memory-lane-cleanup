@@ -43,7 +43,7 @@ export function buildMockLibrary(today = new Date()): PhotoAsset[] {
     for (let k = 0; k < size; k++) {
       const d = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12 + g, 5, k);
       out.push({
-        id: `burst-${g}-${k}`, uri: `${pic(`burst${g}`, 600, 600)}?v=${k}&blur=${k % 3 === 0 ? 0 : k % 3}`, kind: "photo", takenAt: d.toISOString(),
+        id: `burst-${g}-${k}`, uri: `${pic(`burst${g}`, 600, 600)}?v=${k}${k % 3 === 0 ? "" : `&blur=${k % 3}`}`, kind: "photo", takenAt: d.toISOString(),
         sizeBytes: Math.round((2.5 + r() * 2) * MB), width: 600, height: 600, burstId: `burst-${g}`,
         exif: { camera: "iPhone 15 Pro", iso: 64 + k * 20, aperture: "f/1.8", shutter: `1/${250 + k * 50}`, location: PLACES[g]! },
       });
