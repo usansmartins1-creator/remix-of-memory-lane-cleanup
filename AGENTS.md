@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Photo access goes through `PhotoLibraryProvider` in `src/lib/photos/service.ts`; the browser uses `MockPhotoProvider`, native builds call `setPhotoProvider` with a Capacitor-backed implementation — keeps UI independent of the photo source.
+- Cleanup metrics (streak, freed bytes, count) live in `src/lib/photos/metrics.ts` as pure functions persisted to localStorage — testable and works offline.

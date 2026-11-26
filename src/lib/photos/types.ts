@@ -1,0 +1,34 @@
+export interface ExifInfo {
+  camera: string;
+  lens?: string;
+  iso?: number;
+  aperture?: string;
+  shutter?: string;
+  location?: string;
+}
+export type AssetKind = "photo" | "screenshot";
+export interface PhotoAsset {
+  id: string;
+  uri: string;
+  kind: AssetKind;
+  takenAt: string; // ISO
+  sizeBytes: number;
+  width: number;
+  height: number;
+  exif?: ExifInfo;
+  burstId?: string; // groups similar photos
+  caption?: string;
+}
+export interface SimilarGroup {
+  id: string;
+  assets: PhotoAsset[];
+}
+/** Implement this with a Capacitor photo library plugin for native builds. */
+export interface PhotoLibraryProvider {
+  readonly name: string;
+  requestPermission(): Promise<boolean>;
+  getOnThisDay(date: Date): Promise<PhotoAsset[]>;
+  getScreenshots(limit: number): Promise<PhotoAsset[]>;
+  getSimilarGroups(limit: number): Promise<SimilarGroup[]>;
+  deleteAssets(ids: string[]): Promise<{ deleted: string[]; freedBytes: number }>;
+}

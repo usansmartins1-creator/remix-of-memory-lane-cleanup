@@ -1,0 +1,78 @@
+import type { PhotoAsset, PhotoLibraryProvider, SimilarGroup } from "./types";
+
+const CAMERAS = ["iPhone 15 Pro", "Pixel 8", "Fujifilm X-T4", "Sony A7 III", "iPhone 12"];
+const PLACES = ["Lisbon, PT", "Brooklyn, NY", "Kyoto, JP", "Big Sur, CA", "Reykjavík, IS", "Mexico City, MX", "Amalfi, IT"];
+const CAPTIONS = ["Golden hour walk", "Sunday market", "Road trip", "Birthday dinner", "First snow", "Beach day", "Rooftop night"];
+const MB = 1024 * 1024;
+
+function rng(seed: number) {
+  return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+}
+const pic = (seed: string, w = 900, h = 1300) => `https://picsum.photos/seed/${seed}/${w}/${h}`;
+
+function screenshotSvg(i: number): string {
+  const apps = ["Boarding pass", "Receipt #4821", "Chat with Sam", "Map: Hotel", "Recipe notes", "Error 404", "Tracking #ZX91", "Wi‑Fi password", "Meme", "Calendar"];
+  const hue = (i * 47) % 360;
+  const label = apps[i % apps.length] ?? "Screenshot";
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='390' height='844'><rect width='100%' height='100%' fill='hsl(${hue},30%,96%)'/><rect y='0' width='390' height='90' fill='hsl(${hue},55%,45%)'/><text x='24' y='62' font-family='sans-serif' font-size='24' fill='white' font-weight='bold'>${label}</text>${Array.from({ length: 9 }, (_, k) => `<rect x='24' y='${130 + k * 70}' rx='10' width='${200 + ((k * 53 + i * 31) % 140)}' height='44' fill='hsl(${hue},25%,${82 - (k % 3) * 6}%)'/>`).join("")}<text x='24' y='820' font-family='monospace' font-size='14' fill='#888'>9:41 · screenshot ${i + 1}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+export function buildMockLibrary(today = new Date()): PhotoAsset[] {
+  const r = rng(42);
+  const out: PhotoAsset[] = [];
+  const thisYear = today.getFullYear();
+  for (let y = thisYear - 7; y < thisYear; y++) {
+    const n = 1 + Math.floor(r() * 3);
+    for (let k = 0; k < n; k++) {
+      const d = new Date(y, today.getMonth(), today.getDate(), 9 + Math.floor(r() * 11), Math.floor(r() * 60));
+      out.push({
+        id: `otd-${y}-${k}`, uri: pic(`mem${y}${k}`), kind: "photo", takenAt: d.toISOString(),
+        sizeBytes: Math.round((2 + r() * 4) * MB), width: 900, height: 1300,
+        caption: CAPTIONS[Math.floor(r() * CAPTIONS.length)]!,
+        exif: { camera: CAMERAS[Math.floor(r() * CAMERAS.length)]!, iso: [100, 200, 400, 800][Math.floor(r() * 4)]!, aperture: `f/${(1.8 + r() * 4).toFixed(1)}`, shutter: `1/${[60, 125, 250, 500][Math.floor(r() * 4)]}`, location: PLACES[Math.floor(r() * PLACES.length)]! },
+      });
+    }
+  }
+  for (let i = 0; i < 10; i++) {
+    const d = new Date(today.getTime() - i * 36e5 * 7);
+    out.push({ id: `ss-${i}`, uri: screenshotSvg(i), kind: "screenshot", takenAt: d.toISOString(), sizeBytes: Math.round((0.4 + r() * 1.6) * MB), width: 390, height: 844, exif: { camera: "Screenshot" } });
+  }
+  for (let g = 0; g < 3; g++) {
+    const size = 5 + g;
+    for (let k = 0; k < size; k++) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12 + g, 5, k);
+      out.push({
+        id: `burst-${g}-${k}`, uri: `${pic(`burst${g}`, 600, 600)}?v=${k}&blur=${k % 3 === 0 ? 0 : k % 3}`, kind: "photo", takenAt: d.toISOString(),
+        sizeBytes: Math.round((2.5 + r() * 2) * MB), width: 600, height: 600, burstId: `burst-${g}`,
+        exif: { camera: "iPhone 15 Pro", iso: 64 + k * 20, aperture: "f/1.8", shutter: `1/${250 + k * 50}`, location: PLACES[g]! },
+      });
+    }
+  }
+  return out;
+}
+
+export class MockPhotoProvider implements PhotoLibraryProvider {
+  readonly name = "Sample library (browser)";
+  private assets: PhotoAsset[];
+  constructor(today = new Date()) { this.assets = buildMockLibrary(today); }
+  async requestPermission() { return true; }
+  async getOnThisDay(date: Date) {
+    return this.assets
+      .filter((a) => a.kind === "photo" && !a.burstId)
+      .filter((a) => { const d = new Date(a.takenAt); return d.getMonth() === date.getMonth() && d.getDate() === date.getDate() && d.getFullYear() < date.getFullYear(); })
+      .sort((a, b) => a.takenAt.localeCompare(b.takenAt));
+  }
+  async getScreenshots(limit: number) { return this.assets.filter((a) => a.kind === "screenshot").slice(0, limit); }
+  async getSimilarGroups(limit: number): Promise<SimilarGroup[]> {
+    const map = new Map<string, PhotoAsset[]>();
+    for (const a of this.assets) if (a.burstId) map.set(a.burstId, [...(map.get(a.burstId) ?? []), a]);
+    return [...map].slice(0, limit).map(([id, assets]) => ({ id, assets }));
+  }
+  async deleteAssets(ids: string[]) {
+    const set = new Set(ids);
+    const gone = this.assets.filter((a) => set.has(a.id));
+    this.assets = this.assets.filter((a) => !set.has(a.id));
+    return { deleted: gone.map((a) => a.id), freedBytes: gone.reduce((s, a) => s + a.sizeBytes, 0) };
+  }
+}
