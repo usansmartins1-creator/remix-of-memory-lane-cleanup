@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Heart, Trash2, Flame, HardDrive } from "lucide-react"
 import { getPhotoProvider, type PhotoAsset, type SimilarGroup } from "@/lib/photos/service";
 import { canSelectMore, formatBytes, MAX_KEEP_PER_GROUP } from "@/lib/photos/metrics";
 import { useMetrics } from "@/lib/photos/use-metrics";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/cleanup")({
   head: () => ({ meta: [
@@ -11,6 +12,8 @@ export const Route = createFileRoute("/cleanup")({
     { name: "description", content: "Swipe through screenshots and pick the best of similar photos." },
     { property: "og:title", content: "Daily Cleanup — Rewind" },
     { property: "og:description", content: "Swipe through screenshots and pick the best of similar photos." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
   ] }),
   component: Cleanup,
 });
@@ -45,7 +48,7 @@ function Cleanup() {
         <Link to="/" aria-label="Back" className="grid h-10 w-10 place-items-center rounded-full bg-card"><ArrowLeft className="h-5 w-5" /></Link>
         <div className="flex-1">
           <p className="text-xs uppercase tracking-widest text-primary">Step {step === "screenshots" ? 1 : step === "similar" ? 2 : 3} of 3</p>
-          <h1 className="font-display text-2xl font-bold">{step === "screenshots" ? "Screenshots" : step === "similar" ? "Similar photos" : "All clean"}</h1>
+          <h1 className="font-display text-2xl font-bold">{step === "screenshots" ? "Screenshots" : step === "similar" ? "Memories to keep" : "All clean"}</h1>
         </div>
         <span className="text-sm text-muted-foreground">{formatBytes(toDelete.reduce((s, a) => s + a.sizeBytes, 0))}</span>
       </header>
@@ -100,7 +103,7 @@ function SwipeDeck({ items, onDecide, onEmpty }: { items: PhotoAsset[]; onDecide
               onPointerUp={top ? () => { start.current = null; if (Math.abs(dx) > 100) decide(dx > 0); else setDx(0); } : undefined}
             >
               <img src={a.uri} alt="Screenshot" draggable={false} className="h-full w-full object-contain" />
-              <div className="absolute inset-x-0 bottom-0 bg-scrim p-3 text-xs">{new Date(a.takenAt).toLocaleString()} · {formatBytes(a.sizeBytes)}</div>
+              <div className="absolute inset-x-0 bottom-0 bg-scrim p-3 text-xs text-photo-foreground">{new Date(a.takenAt).toLocaleString()} · {formatBytes(a.sizeBytes)}</div>
               {top && offset > 30 && <span className="absolute left-5 top-5 rounded-lg border-2 border-accent px-3 py-1 font-bold text-accent">KEEP</span>}
               {top && offset < -30 && <span className="absolute right-5 top-5 rounded-lg border-2 border-destructive px-3 py-1 font-bold text-destructive">DELETE</span>}
             </div>
@@ -108,8 +111,8 @@ function SwipeDeck({ items, onDecide, onEmpty }: { items: PhotoAsset[]; onDecide
         })}
       </div>
       <div className="mt-5 flex justify-center gap-6">
-        <button aria-label="Delete" onClick={() => decide(false)} className="grid h-16 w-16 place-items-center rounded-full bg-card text-destructive"><Trash2 /></button>
-        <button aria-label="Keep" onClick={() => decide(true)} className="grid h-16 w-16 place-items-center rounded-full bg-card text-accent"><Heart /></button>
+        <Button variant="secondary" size="icon" aria-label="Delete" onClick={() => decide(false)} className="grid h-16 w-16 place-items-center rounded-full bg-card text-destructive"><Trash2 /></Button>
+        <Button variant="secondary" size="icon" aria-label="Keep" onClick={() => decide(true)} className="grid h-16 w-16 place-items-center rounded-full bg-card text-primary"><Heart /></Button>
       </div>
     </div>
   );
@@ -135,24 +138,24 @@ function SimilarPicker({ groups, onDone }: { groups: SimilarGroup[]; onDone: (de
   return (
     <div className="flex flex-1 flex-col">
       <p className="mb-1 text-sm text-muted-foreground">Group {g + 1} of {groups.length} · {group.assets.length} shots{loc ? ` · ${loc}` : ""}</p>
-      <p className="mb-4 text-sm">Pick up to {MAX_KEEP_PER_GROUP} to keep <span className="text-primary">({sel.size}/{MAX_KEEP_PER_GROUP})</span></p>
+      <p className="mb-4 text-sm">Pick up to {MAX_KEEP_PER_GROUP} images to keep <span className="text-primary">({sel.size}/{MAX_KEEP_PER_GROUP})</span></p>
       <div className="grid grid-cols-3 gap-2">
         {group.assets.map((a) => {
           const on = sel.has(a.id);
           const disabled = !on && !canSelectMore(sel.size);
           return (
-            <button key={a.id} onClick={() => toggle(a.id)} aria-pressed={on} className={`relative aspect-square overflow-hidden rounded-xl ring-2 transition ${on ? "ring-primary" : "ring-transparent"} ${disabled ? "opacity-40" : ""}`}>
+            <Button variant="ghost" key={a.id} onClick={() => toggle(a.id)} aria-label={`Keep photo ${group.assets.indexOf(a) + 1}`} aria-pressed={on} className={`relative h-auto w-full aspect-square overflow-hidden rounded-xl p-0 ring-2 transition ${on ? "ring-success" : "ring-transparent"} ${disabled ? "opacity-40" : ""}`}>
               <img src={a.uri} alt="" className="h-full w-full object-cover" />
-              {on ? <span className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="h-4 w-4" /></span>
+              {on ? <span className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-success-soft text-success"><Check className="h-4 w-4 stroke-[3]" /></span>
                 : sel.size > 0 && <span className="absolute inset-0 grid place-items-center bg-scrim"><Trash2 className="h-5 w-5 text-destructive" /></span>}
-            </button>
+            </Button>
           );
         })}
       </div>
       <p className="mt-4 text-sm text-muted-foreground">{group.assets.length - sel.size} will be deleted · {formatBytes(group.assets.filter((a) => !sel.has(a.id)).reduce((s, a) => s + a.sizeBytes, 0))}</p>
-      <button disabled={sel.size === 0} onClick={next} className="mt-auto rounded-full bg-primary py-4 font-semibold text-primary-foreground disabled:opacity-40">
+      <Button disabled={sel.size === 0} onClick={next} className="mt-auto h-auto rounded-full bg-primary py-4 font-semibold text-primary-foreground disabled:opacity-40">
         {g < groups.length - 1 ? "Next group" : "Finish cleanup"}
-      </button>
+      </Button>
     </div>
   );
 }

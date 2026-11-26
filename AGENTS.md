@@ -32,3 +32,4 @@ use the editor.
 ## Project rules
 - Photo access goes through `PhotoLibraryProvider` in `src/lib/photos/service.ts`; the browser uses `MockPhotoProvider`, native builds call `setPhotoProvider` with a Capacitor-backed implementation — keeps UI independent of the photo source.
 - Cleanup metrics (streak, freed bytes, count) live in `src/lib/photos/metrics.ts` as pure functions persisted to localStorage — testable and works offline.
+- Use separate semantic photo-overlay foreground and selection-success tokens in the global stylesheet — photo captions stay legible independently of the page theme.
