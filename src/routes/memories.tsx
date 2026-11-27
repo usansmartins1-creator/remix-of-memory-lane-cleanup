@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { X, MapPin, Camera, Pause, Play } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import music from "@/assets/memories_piano_loop.mp3.asset.json";
+import { X, MapPin, Camera, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { getPhotoProvider, type PhotoAsset } from "@/lib/photos/service";
 import { Button } from "@/components/ui/button";
 
@@ -29,6 +30,34 @@ function Memories() {
     return () => clearTimeout(t);
   }, [i, paused, items.length]);
 
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const fadeRef = useRef<number | null>(null);
+  const [soundOn, setSoundOn] = useState(true);
+  const fadeTo = (target: number, after?: () => void) => {
+    const a = audioRef.current; if (!a) return;
+    if (fadeRef.current) clearInterval(fadeRef.current);
+    fadeRef.current = window.setInterval(() => {
+      const next = a.volume + (target > a.volume ? 0.04 : -0.06);
+      if ((target > a.volume && next >= target) || (target <= a.volume && next <= target)) {
+        a.volume = Math.max(0, Math.min(1, target)); if (fadeRef.current) clearInterval(fadeRef.current); fadeRef.current = null; after?.();
+      } else a.volume = Math.max(0, Math.min(1, next));
+    }, 60);
+  };
+  const shouldPlay = soundOn && !paused && items.length > 0 && i < items.length;
+  useEffect(() => {
+    const a = audioRef.current; if (!a) return;
+    if (shouldPlay) {
+      if (a.paused) a.volume = 0;
+      a.play().then(() => fadeTo(0.5)).catch(() => setSoundOn(false));
+    } else fadeTo(0, () => a.pause());
+  }, [shouldPlay]);
+  useEffect(() => () => { if (fadeRef.current) clearInterval(fadeRef.current); audioRef.current?.pause(); }, []);
+  const toggleSound = () => {
+    const a = audioRef.current;
+    if (!soundOn && a) { a.volume = 0; a.play().then(() => setSoundOn(true)).catch(() => {}); }
+    else setSoundOn(false);
+  };
+
   const done = items.length > 0 && i >= items.length;
   const cur = items[Math.min(i, items.length - 1)];
   const yearsAgo = cur ? new Date().getFullYear() - new Date(cur.takenAt).getFullYear() : 0;
@@ -49,7 +78,9 @@ function Memories() {
           </div>
         ))}
       </div>
+      <audio ref={audioRef} src={music.url} loop preload="auto" />
       <div className="absolute right-3 top-8 z-20 flex gap-2">
+        <Button variant="secondary" size="icon" aria-label={soundOn ? "Mute music" : "Play music"} onClick={toggleSound} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card">{soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</Button>
         <Button variant="secondary" size="icon" aria-label={paused ? "Play" : "Pause"} onClick={() => setPaused((p) => !p)} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card">{paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</Button>
         <Link to="/" aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card"><X className="h-5 w-5" /></Link>
       </div>
