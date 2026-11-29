@@ -79,6 +79,8 @@
 }
 
 :root {
+  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-safe-bottom: env(safe-area-inset-bottom, 0px);
   --radius: 1rem;
   --background: oklch(0.985 0.008 155);
   --foreground: oklch(0.28 0.035 160);
@@ -133,6 +135,15 @@
     color: var(--color-foreground);
   }
 }
+
+/* Add native insets to normal spacing instead of replacing the spacing. */
+.safe-page {
+  padding-top: calc(var(--app-safe-top) + 1.5rem);
+  padding-bottom: calc(var(--app-safe-bottom) + 2rem);
+}
+.reel-progress { padding-top: calc(var(--app-safe-top) + 0.75rem); }
+.reel-controls { top: calc(var(--app-safe-top) + 2rem); }
+.reel-caption { padding-bottom: calc(var(--app-safe-bottom) + 2rem); }
 
 @keyframes kenburns-a { from { transform: scale(1.05) translate(0,0);} to { transform: scale(1.25) translate(-4%,-3%);} }
 @keyframes kenburns-b { from { transform: scale(1.25) translate(3%,2%);} to { transform: scale(1.05) translate(0,0);} }

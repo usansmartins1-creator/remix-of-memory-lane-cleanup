@@ -27,34 +27,54 @@ function Cleanup() {
   const [groups, setGroups] = useState<SimilarGroup[]>([]);
   const [toDelete, setToDelete] = useState<PhotoAsset[]>([]);
   const [result, setResult] = useState<{ count: number; bytes: number } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const p = getPhotoProvider();
-    p.getScreenshots(10).then(setShots);
-    p.getSimilarGroups(3).then(setGroups);
-  }, []);
+    let active = true;
+    setLoading(true);
+    setError("");
+    Promise.all([p.getScreenshots(10), p.getSimilarGroups(3)])
+      .then(([s, g]) => { if (active) { setShots(s); setGroups(g); if (!s.length) setStep("similar"); } })
+      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Your photos couldn't be loaded."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [attempt]);
 
   const finish = async (extra: PhotoAsset[]) => {
+    if (saving) return;
+    setSaving(true);
+    setError("");
     const all = [...toDelete, ...extra];
-    const res = await getPhotoProvider().deleteAssets(all.map((a) => a.id));
-    record(res.deleted.length, res.freedBytes);
-    setResult({ count: res.deleted.length, bytes: res.freedBytes });
-    setStep("done");
+    try {
+      const res = await getPhotoProvider().deleteAssets(all.map((a) => a.id));
+      if (res.deleted.length) record(res.deleted.length, res.freedBytes);
+      setResult({ count: res.deleted.length, bytes: res.freedBytes });
+      setStep("done");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Deletion wasn't completed. No cleanup was recorded.");
+    } finally { setSaving(false); }
   };
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col px-5 pb-8 pt-[max(env(safe-area-inset-top),1.25rem)]">
+    <main className="safe-page mx-auto flex min-h-screen max-w-md flex-col px-5">
       <header className="mb-4 flex items-center gap-3">
-        <Link to="/" aria-label="Back" className="grid h-10 w-10 place-items-center rounded-full bg-card"><ArrowLeft className="h-5 w-5" /></Link>
-        <div className="flex-1">
+        <Link to="/" aria-label="Back" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-card"><ArrowLeft className="h-5 w-5" /></Link>
+        <div className="min-w-0 flex-1">
           <p className="text-xs uppercase tracking-widest text-primary">Step {step === "screenshots" ? 1 : step === "similar" ? 2 : 3} of 3</p>
           <h1 className="font-display text-2xl font-bold">{step === "screenshots" ? "Screenshots" : step === "similar" ? "Memories to keep" : "All clean"}</h1>
         </div>
-        <span className="text-sm text-muted-foreground">{formatBytes(toDelete.reduce((s, a) => s + a.sizeBytes, 0))}</span>
+        <span className="shrink-0 text-sm text-muted-foreground">{formatBytes(toDelete.reduce((s, a) => s + a.sizeBytes, 0))}</span>
       </header>
 
-      {step === "screenshots" && <SwipeDeck items={shots} onDecide={(a, keep) => !keep && setToDelete((d) => [...d, a])} onEmpty={() => setStep("similar")} />}
-      {step === "similar" && <SimilarPicker groups={groups} onDone={(del) => finish(del)} />}
+      {loading && <p className="py-8 text-muted-foreground">Loading your photos…</p>}
+      {error && <div role="alert" className="mb-4 border-y border-border py-4"><p className="mb-3 text-sm text-destructive">{error}</p>{!shots.length && !groups.length && <Button onClick={() => setAttempt((a) => a + 1)}>Try again</Button>}</div>}
+      {!loading && step === "screenshots" && shots.length > 0 && <SwipeDeck items={shots} onDecide={(a, keep) => !keep && setToDelete((d) => [...d, a])} onEmpty={() => setStep("similar")} />}
+      {!loading && step === "similar" && (groups.length ? <SimilarPicker groups={groups} saving={saving} onDone={(del) => finish(del)} /> : !error && <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 text-center"><h2 className="font-display text-2xl font-bold">No burst photos today</h2><p className="text-sm text-muted-foreground">{toDelete.length ? `${toDelete.length} screenshots ready to remove` : "Nothing to clean up today."}</p><Button disabled={saving} onClick={() => finish([])}>{saving ? "Removing…" : toDelete.length ? "Finish cleanup" : "Done"}</Button></div>)}
+      {!loading && step === "similar" && !groups.length && error && toDelete.length > 0 && <Button disabled={saving} onClick={() => finish([])}>Retry cleanup</Button>}
       {step === "done" && result && (
         <div className="flex flex-1 flex-col items-center justify-center text-center animate-in fade-in zoom-in-95">
           <div className="grid h-20 w-20 place-items-center rounded-full bg-accent text-accent-foreground"><Check className="h-10 w-10" /></div>
@@ -118,7 +138,7 @@ function SwipeDeck({ items, onDecide, onEmpty }: { items: PhotoAsset[]; onDecide
   );
 }
 
-function SimilarPicker({ groups, onDone }: { groups: SimilarGroup[]; onDone: (del: PhotoAsset[]) => void }) {
+function SimilarPicker({ groups, onDone, saving }: { groups: SimilarGroup[]; onDone: (del: PhotoAsset[]) => void; saving: boolean }) {
   const [g, setG] = useState(0);
   const [keep, setKeep] = useState<Record<string, Set<string>>>({});
   const group = groups[g];
@@ -153,8 +173,8 @@ function SimilarPicker({ groups, onDone }: { groups: SimilarGroup[]; onDone: (de
         })}
       </div>
       <p className="mt-4 text-sm text-muted-foreground">{group.assets.length - sel.size} will be deleted · {formatBytes(group.assets.filter((a) => !sel.has(a.id)).reduce((s, a) => s + a.sizeBytes, 0))}</p>
-      <Button disabled={sel.size === 0} onClick={next} className="mt-auto h-auto rounded-full bg-primary py-4 font-semibold text-primary-foreground disabled:opacity-40">
-        {g < groups.length - 1 ? "Next group" : "Finish cleanup"}
+      <Button disabled={sel.size === 0 || saving} onClick={next} className="mt-auto h-auto rounded-full bg-primary py-4 font-semibold text-primary-foreground disabled:opacity-40">
+        {saving ? "Removing…" : g < groups.length - 1 ? "Next group" : "Finish cleanup"}
       </Button>
     </div>
   );

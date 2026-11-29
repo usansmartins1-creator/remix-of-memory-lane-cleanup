@@ -1,0 +1,60 @@
+import { registerPlugin } from "@capacitor/core";
+import type { PhotoAsset, PhotoLibraryProvider, SimilarGroup } from "./types";
+
+export interface NativePhotosBridge {
+  requestPermission(): Promise<{ status: "authorized" | "limited" | "denied" }>;
+  getOnThisDay(options: { date: string }): Promise<{ assets: PhotoAsset[] }>;
+  getScreenshots(options: { limit: number }): Promise<{ assets: PhotoAsset[] }>;
+  getSimilarGroups(options: { limit: number; date: string }): Promise<{ groups: SimilarGroup[] }>;
+  deleteAssets(options: { ids: string[] }): Promise<{ deleted: string[]; freedBytes: number }>;
+}
+
+function localDate(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+export class NativePhotoProvider implements PhotoLibraryProvider {
+  readonly name = "iPhone photo library";
+  private permission: Promise<boolean> | null = null;
+
+  constructor(private readonly bridge: NativePhotosBridge = registerPlugin<NativePhotosBridge>("RewindPhotos")) {}
+
+  async requestPermission() {
+    if (!this.permission) {
+      this.permission = this.bridge.requestPermission().then(({ status }) => status === "authorized" || status === "limited");
+    }
+    try {
+      const allowed = await this.permission;
+      if (!allowed) this.permission = null;
+      return allowed;
+    } catch {
+      this.permission = null;
+      throw new Error("The iOS photo connection is missing. Your wrapper needs the RewindPhotos plugin and a new installation.");
+    }
+  }
+
+  private async requirePermission() {
+    if (!(await this.requestPermission())) {
+      throw new Error("Photo access is off. Allow Rewind access in iPhone Settings → Apps → Rewind → Photos, then try again.");
+    }
+  }
+
+  async getOnThisDay(date: Date) {
+    await this.requirePermission();
+    return (await this.bridge.getOnThisDay({ date: localDate(date) })).assets;
+  }
+  async getScreenshots(limit: number) {
+    await this.requirePermission();
+    return (await this.bridge.getScreenshots({ limit })).assets;
+  }
+  async getSimilarGroups(limit: number) {
+    await this.requirePermission();
+    return (await this.bridge.getSimilarGroups({ limit, date: localDate(new Date()) })).groups;
+  }
+  async deleteAssets(ids: string[]) {
+    if (!ids.length) return { deleted: [], freedBytes: 0 };
+    await this.requirePermission();
+    // PhotoKit displays Apple's confirmation. Never record a deletion before it succeeds.
+    return this.bridge.deleteAssets({ ids: [...new Set(ids)] });
+  }
+}

@@ -30,6 +30,8 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Photo access goes through `PhotoLibraryProvider` in `src/lib/photos/service.ts`; the browser uses `MockPhotoProvider`, native builds call `setPhotoProvider` with a Capacitor-backed implementation — keeps UI independent of the photo source.
+- Photo access goes through `PhotoLibraryProvider`; call `getPhotoProvider` only from effects/handlers so Capacitor detection selects `NativePhotoProvider` via `setPhotoProvider` without SSR side effects. Browser previews use mocks; native failures never fall back to samples.
+- The native iOS shell compiles and registers the PhotoKit `RewindPhotos` plugin from `native/ios`; its bridge contract lives in `native-provider.ts` so all screens use the same permission and deletion semantics.
+- Use shared safe-area classes and `viewport-fit=cover` for page spacing and reel controls so native status bars and home indicators do not cover content.
 - Cleanup metrics (streak, freed bytes, count) live in `src/lib/photos/metrics.ts` as pure functions persisted to localStorage — testable and works offline.
 - Use separate semantic photo-overlay foreground and selection-success tokens in the global stylesheet — photo captions stay legible independently of the page theme.

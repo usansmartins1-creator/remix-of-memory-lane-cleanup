@@ -4,6 +4,7 @@ import { Flame, HardDrive, Sparkles, Trash2, Play, ChevronRight } from "lucide-r
 import { getPhotoProvider, type PhotoAsset } from "@/lib/photos/service";
 import { currentStreak, formatBytes } from "@/lib/photos/metrics";
 import { useMetrics } from "@/lib/photos/use-metrics";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -21,23 +22,41 @@ function Home() {
   const { metrics } = useMetrics();
   const [memories, setMemories] = useState<PhotoAsset[]>([]);
   const [counts, setCounts] = useState({ ss: 0, groups: 0 });
+  const [libraryName, setLibraryName] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    let active = true;
     const p = getPhotoProvider();
-    p.getOnThisDay(new Date()).then(setMemories);
-    Promise.all([p.getScreenshots(10), p.getSimilarGroups(3)]).then(([s, g]) => setCounts({ ss: s.length, groups: g.length }));
-  }, []);
+    setLibraryName(p.name);
+    setLoading(true);
+    setError("");
+    Promise.all([p.getOnThisDay(new Date()), p.getScreenshots(10), p.getSimilarGroups(3)])
+      .then(([m, s, g]) => { if (active) { setMemories(m); setCounts({ ss: s.length, groups: g.length }); } })
+      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Your photo library couldn't be loaded."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [attempt]);
   const today = new Date().toLocaleDateString(undefined, { month: "long", day: "numeric" });
   const years = new Set(memories.map((m) => new Date(m.takenAt).getFullYear())).size;
   const cover = memories.at(-1);
 
   return (
-    <main className="mx-auto min-h-screen max-w-md px-5 pb-12 pt-[max(env(safe-area-inset-top),1.5rem)]">
+    <main className="safe-page mx-auto min-h-screen max-w-md px-5">
       <header className="mb-6">
         <p className="text-sm uppercase tracking-[0.2em] text-muted-foreground">{today}</p>
         <h1 className="font-display text-4xl font-bold">Rewind</h1>
       </header>
 
-      <Link to="/memories" className="group relative block aspect-[4/5] overflow-hidden rounded-3xl bg-muted">
+      {loading || error || !cover ? (
+        <section className="flex min-h-64 flex-col items-start justify-center gap-3 border-y border-border py-8">
+          <Sparkles className="h-6 w-6 text-primary" />
+          <h2 className="font-display text-2xl font-bold">{loading ? "Loading your photos…" : error ? "Connect your photos" : "No memories on this day"}</h2>
+          <p className="text-sm text-muted-foreground">{error || (loading ? "" : "No accessible photos from this date in past years.")}</p>
+          {error && <Button onClick={() => setAttempt((a) => a + 1)}>Try again</Button>}
+        </section>
+      ) : <Link to="/memories" className="group relative block aspect-[4/5] overflow-hidden rounded-3xl bg-muted">
         {cover && <img src={cover.uri} alt="" className="kb-a absolute inset-0 h-full w-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-scrim via-transparent to-transparent" />
         <div className="absolute bottom-0 p-6">
@@ -46,7 +65,7 @@ function Home() {
           <p className="text-sm text-photo-foreground/85">{memories.length} memories</p>
         </div>
         <div className="absolute right-5 top-5 grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground transition group-hover:scale-110"><Play className="h-5 w-5 fill-current" /></div>
-      </Link>
+      </Link>}
 
       <section className="mt-6 grid grid-cols-3 gap-3">
         <Stat icon={<Flame className="h-4 w-4 text-primary" />} value={`${currentStreak(metrics)}`} label="day streak" />
@@ -54,15 +73,15 @@ function Home() {
         <Stat icon={<HardDrive className="h-4 w-4 text-primary" />} value={formatBytes(metrics.freedBytes)} label="freed" />
       </section>
 
-      <Link to="/cleanup" className="mt-6 flex items-center justify-between rounded-3xl border border-border bg-card p-5 transition hover:border-primary">
-        <div>
+      {!loading && !error && <Link to="/cleanup" className="mt-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-3xl border border-border bg-card p-5 transition hover:border-primary">
+        <div className="min-w-0">
           <p className="text-xs uppercase tracking-widest text-primary">Daily cleanup</p>
           <h3 className="mt-1 font-display text-xl font-bold">5‑minute tidy</h3>
           <p className="text-sm text-muted-foreground">{counts.ss} screenshots · {counts.groups} similar groups</p>
         </div>
-        <ChevronRight className="h-6 w-6 text-muted-foreground" />
-      </Link>
-      <p className="mt-6 text-center text-xs text-muted-foreground">Library: {getPhotoProvider().name}</p>
+        <ChevronRight className="h-6 w-6 shrink-0 text-muted-foreground" />
+      </Link>}
+      {libraryName && <p className="mt-6 text-center text-xs text-muted-foreground">Library: {libraryName}</p>}
     </main>
   );
 }

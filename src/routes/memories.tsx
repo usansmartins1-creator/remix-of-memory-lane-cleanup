@@ -23,7 +23,19 @@ function Memories() {
   const [items, setItems] = useState<PhotoAsset[]>([]);
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
-  useEffect(() => { getPhotoProvider().getOnThisDay(new Date()).then(setItems); }, []);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    getPhotoProvider().getOnThisDay(new Date())
+      .then((assets) => { if (active) setItems(assets); })
+      .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Your memories couldn't be loaded."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [attempt]);
   useEffect(() => {
     if (paused || !items.length || i >= items.length) return;
     const t = setTimeout(() => setI((x) => x + 1), DURATION);
@@ -71,7 +83,7 @@ function Memories() {
       ))}
       {!done && <div className="absolute inset-0 bg-gradient-to-b from-scrim via-transparent to-scrim" />}
 
-      <div className="absolute inset-x-0 top-0 z-10 flex gap-1 px-3 pt-[max(env(safe-area-inset-top),0.75rem)]">
+      <div className="reel-progress absolute inset-x-0 top-0 z-10 flex gap-1 px-3">
         {items.map((a, k) => (
           <div key={a.id} className="h-1 flex-1 overflow-hidden rounded-full bg-photo-foreground/25">
             <div className="h-full bg-photo-foreground" style={k < i ? { width: "100%" } : k === i ? { animation: `progress ${DURATION}ms linear forwards`, animationPlayState: paused ? "paused" : "running" } : { width: 0 }} />
@@ -79,13 +91,13 @@ function Memories() {
         ))}
       </div>
       <audio ref={audioRef} src={music.url} loop preload="auto" />
-      <div className="absolute right-3 top-8 z-20 flex gap-2">
+      <div className="reel-controls absolute right-3 z-20 flex gap-2">
         <Button variant="secondary" size="icon" aria-label={soundOn ? "Mute music" : "Play music"} onClick={toggleSound} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card">{soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</Button>
         <Button variant="secondary" size="icon" aria-label={paused ? "Play" : "Pause"} onClick={() => setPaused((p) => !p)} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card">{paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</Button>
         <Link to="/" aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card"><X className="h-5 w-5" /></Link>
       </div>
 
-      {!done && (
+      {!done && items.length > 0 && (
         <>
           <Button variant="ghost" aria-label="Previous" className="absolute inset-y-0 left-0 z-10 h-full w-1/3 rounded-none p-0 hover:bg-transparent" onClick={() => setI((x) => Math.max(0, x - 1))} />
           <Button variant="ghost" aria-label="Next" className="absolute inset-y-0 right-0 z-10 h-full w-1/3 rounded-none p-0 hover:bg-transparent" onClick={() => setI((x) => x + 1)} />
@@ -93,7 +105,7 @@ function Memories() {
       )}
 
       {cur && !done && (
-        <div key={cur.id} className="absolute inset-x-0 bottom-0 z-0 p-6 text-photo-foreground pb-[max(env(safe-area-inset-bottom),2rem)] animate-in fade-in slide-in-from-bottom-4 duration-700">
+        <div key={cur.id} className="reel-caption absolute inset-x-0 bottom-0 z-0 p-6 text-photo-foreground animate-in fade-in slide-in-from-bottom-4 duration-700">
           <span className="rounded-full bg-primary px-3 py-1 text-sm font-bold text-primary-foreground">{new Date(cur.takenAt).getFullYear()}</span>
           <span className="ml-2 text-sm text-photo-foreground/80">{yearsAgo} {yearsAgo === 1 ? "year" : "years"} ago · {new Date(cur.takenAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
           <h1 className="mt-3 font-display text-4xl font-bold">{cur.caption}</h1>
@@ -104,6 +116,7 @@ function Memories() {
         </div>
       )}
 
+      {!items.length && <div className="safe-page absolute inset-0 grid place-items-center px-8 text-center"><div><h1 className="font-display text-3xl font-bold">{loading ? "Loading your memories…" : error ? "Connect your photos" : "No memories on this day"}</h1><p className="mt-3 text-sm text-muted-foreground">{error || (loading ? "" : "No accessible photos from this date in past years.")}</p>{error && <Button className="mt-5" onClick={() => setAttempt((a) => a + 1)}>Try again</Button>}</div></div>}
       {done && (
         <div className="absolute inset-0 z-10 grid place-items-center p-8 text-center animate-in fade-in">
           <div>
