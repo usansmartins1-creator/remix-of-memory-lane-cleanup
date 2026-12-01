@@ -4,7 +4,7 @@ import type { PhotoAsset, PhotoLibraryProvider, SimilarGroup } from "./types";
 export interface NativePhotosBridge {
   requestPermission(): Promise<{ status: "authorized" | "limited" | "denied" }>;
   getOnThisDay(options: { date: string }): Promise<{ assets: PhotoAsset[] }>;
-  getScreenshots(options: { limit: number }): Promise<{ assets: PhotoAsset[] }>;
+  getScreenshots(options: { limit: number; excludeIds?: string[]; date?: string }): Promise<{ assets: PhotoAsset[] }>;
   getSimilarGroups(options: { limit: number; date: string }): Promise<{ groups: SimilarGroup[] }>;
   deleteAssets(options: { ids: string[] }): Promise<{ deleted: string[]; freedBytes: number }>;
 }
@@ -43,13 +43,13 @@ export class NativePhotoProvider implements PhotoLibraryProvider {
     await this.requirePermission();
     return (await this.bridge.getOnThisDay({ date: localDate(date) })).assets;
   }
-  async getScreenshots(limit: number) {
+  async getScreenshots(limit: number, options?: { excludeIds?: string[]; date?: Date }) {
     await this.requirePermission();
-    return (await this.bridge.getScreenshots({ limit })).assets;
+    return (await this.bridge.getScreenshots({ limit, ...(options?.excludeIds ? { excludeIds: options.excludeIds } : {}), ...(options?.date ? { date: localDate(options.date) } : {}) })).assets;
   }
-  async getSimilarGroups(limit: number) {
+  async getSimilarGroups(limit: number, date = new Date()) {
     await this.requirePermission();
-    return (await this.bridge.getSimilarGroups({ limit, date: localDate(new Date()) })).groups;
+    return (await this.bridge.getSimilarGroups({ limit, date: localDate(date) })).groups;
   }
   async deleteAssets(ids: string[]) {
     if (!ids.length) return { deleted: [], freedBytes: 0 };

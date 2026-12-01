@@ -28,7 +28,7 @@ export interface PhotoLibraryProvider {
   readonly name: string;
   requestPermission(): Promise<boolean>;
   getOnThisDay(date: Date): Promise<PhotoAsset[]>;
-  getScreenshots(limit: number): Promise<PhotoAsset[]>;
-  getSimilarGroups(limit: number): Promise<SimilarGroup[]>;
+  getScreenshots(limit: number, options?: { excludeIds?: string[]; date?: Date }): Promise<PhotoAsset[]>;
+  getSimilarGroups(limit: number, date?: Date): Promise<SimilarGroup[]>;
   deleteAssets(ids: string[]): Promise<{ deleted: string[]; freedBytes: number }>;
 }

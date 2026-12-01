@@ -1,0 +1,37 @@
+import { dayKey } from "./metrics";
+import type { PhotoAsset, SimilarGroup } from "./types";
+
+const KEY = "rewind.kept-screenshots.v1";
+export const EXTRA_SCREENSHOTS = 50;
+export const EXTRA_DAYS = 5;
+
+export function keptScreenshotIds(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
+  } catch { return []; }
+}
+
+export function rememberScreenshot(id: string) {
+  // Only IDs stay on this device; no image data is persisted.
+  localStorage.setItem(KEY, JSON.stringify([...new Set([...keptScreenshotIds(), id])]));
+}
+
+export function nextDays(day: Date, direction: 1 | -1): Date[] {
+  return Array.from({ length: EXTRA_DAYS }, (_, i) => {
+    const next = new Date(day);
+    next.setDate(next.getDate() + direction * (i + 1));
+    return next;
+  });
+}
+
+export function sameDay(a: Date, b: Date) { return dayKey(a) === dayKey(b); }
+
+export function savingsEstimate(shots: PhotoAsset[], groups: SimilarGroup[]): number {
+  const sizes = new Map(shots.map((a) => [a.id, a.sizeBytes]));
+  for (const group of groups) {
+    // Conservative estimate: keep three largest images in every group.
+    for (const a of [...group.assets].sort((a, b) => b.sizeBytes - a.sizeBytes).slice(3)) sizes.set(a.id, a.sizeBytes);
+  }
+  return [...sizes.values()].reduce((sum, bytes) => sum + bytes, 0);
+}

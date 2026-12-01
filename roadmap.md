@@ -15,3 +15,11 @@
 - [x] Add grouping tests, pass browser bridge/cleanup tests, and update empty state and iOS installation instructions.
 - [ ] Verify matching with real photos on iPhone. Blocked: Xcode wrapper and iPhone are not available here.
 - [ ] Compile Swift and run the included iOS grouping tests. Blocked: no Swift/Xcode toolchain in this sandbox; run the documented unit-test target in the wrapper.
+# Extended cleanup, music, and reminders
+- [ ] Remember kept screenshots and exclude them before batch limits.
+- [ ] Offer 50 additional screenshots after a completed batch.
+- [ ] Offer five calendar days forward/backward, pausing at each day's result.
+- [ ] Repair music loading and user-gesture playback; verify audio.
+- [ ] Add opt-in daily iPhone reminders with honestly dated storage estimates.
+- [ ] Test cleanup rules and verify browser flows.
+- [ ] Verify native changes on iPhone. Blocked: external Xcode wrapper and device unavailable.

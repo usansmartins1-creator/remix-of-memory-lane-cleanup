@@ -1,4 +1,5 @@
 import type { PhotoAsset, PhotoLibraryProvider, SimilarGroup } from "./types";
+import { sameDay } from "./cleanup-state";
 
 const CAMERAS = ["iPhone 15 Pro", "Pixel 8", "Fujifilm X-T4", "Sony A7 III", "iPhone 12"];
 const PLACES = ["Lisbon, PT", "Brooklyn, NY", "Kyoto, JP", "Big Sur, CA", "Reykjavík, IS", "Mexico City, MX", "Amalfi, IT"];
@@ -29,25 +30,27 @@ export function buildMockLibrary(today = new Date()): PhotoAsset[] {
       out.push({
         id: `otd-${y}-${k}`, uri: pic(`mem${y}${k}`), kind: "photo", takenAt: d.toISOString(),
         sizeBytes: Math.round((2 + r() * 4) * MB), width: 900, height: 1300,
-        caption: CAPTIONS[Math.floor(r() * CAPTIONS.length)]!,
-        exif: { camera: CAMERAS[Math.floor(r() * CAMERAS.length)]!, iso: [100, 200, 400, 800][Math.floor(r() * 4)]!, aperture: `f/${(1.8 + r() * 4).toFixed(1)}`, shutter: `1/${[60, 125, 250, 500][Math.floor(r() * 4)]}`, location: PLACES[Math.floor(r() * PLACES.length)]! },
+        caption: CAPTIONS[Math.floor(r() * CAPTIONS.length)] ?? "Memory",
+        exif: { camera: CAMERAS[Math.floor(r() * CAMERAS.length)] ?? "Camera", iso: [100, 200, 400, 800][Math.floor(r() * 4)] ?? 100, aperture: `f/${(1.8 + r() * 4).toFixed(1)}`, shutter: `1/${[60, 125, 250, 500][Math.floor(r() * 4)]}`, location: PLACES[Math.floor(r() * PLACES.length)] ?? "" },
       });
     }
   }
-  for (let i = 0; i < 10; i++) {
-    const d = new Date(today.getTime() - i * 36e5 * 7);
+  for (let i = 0; i < 70; i++) {
+    const d = i < 10 ? new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0, i) : new Date(today.getTime() - i * 36e5 * 7);
     out.push({ id: `ss-${i}`, uri: screenshotSvg(i), kind: "screenshot", takenAt: d.toISOString(), sizeBytes: Math.round((0.4 + r() * 1.6) * MB), width: 390, height: 844, exif: { camera: "Screenshot" } });
   }
+  for (let offset = -5; offset <= 0; offset++) {
   for (let g = 0; g < 3; g++) {
     const size = 5 + g;
     for (let k = 0; k < size; k++) {
-      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12 + g, 5, k);
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset, 12 + g, 5, k);
       out.push({
-        id: `burst-${g}-${k}`, uri: `${pic(`burst${g}`, 600, 600)}?v=${k}${k % 3 === 0 ? "" : `&blur=${k % 3}`}`, kind: "photo", takenAt: d.toISOString(),
-        sizeBytes: Math.round((2.5 + r() * 2) * MB), width: 600, height: 600, burstId: `burst-${g}`,
-        exif: { camera: "iPhone 15 Pro", iso: 64 + k * 20, aperture: "f/1.8", shutter: `1/${250 + k * 50}`, location: PLACES[g]! },
+        id: `burst-${offset}-${g}-${k}`, uri: `${pic(`burst${g}`, 600, 600)}?v=${k}`, kind: "photo", takenAt: d.toISOString(),
+        sizeBytes: Math.round((2.5 + r() * 2) * MB), width: 600, height: 600, burstId: `burst-${offset}-${g}`,
+        exif: { camera: "iPhone 15 Pro", iso: 64 + k * 20, aperture: "f/1.8", shutter: `1/${250 + k * 50}`, location: PLACES[g] ?? "" },
       });
     }
+  }
   }
   return out;
 }
@@ -63,11 +66,14 @@ export class MockPhotoProvider implements PhotoLibraryProvider {
       .filter((a) => { const d = new Date(a.takenAt); return d.getMonth() === date.getMonth() && d.getDate() === date.getDate() && d.getFullYear() < date.getFullYear(); })
       .sort((a, b) => a.takenAt.localeCompare(b.takenAt));
   }
-  async getScreenshots(limit: number) { return this.assets.filter((a) => a.kind === "screenshot").slice(0, limit); }
-  async getSimilarGroups(limit: number): Promise<SimilarGroup[]> {
+  async getScreenshots(limit: number, options?: { excludeIds?: string[]; date?: Date }) {
+    const excluded = new Set(options?.excludeIds ?? []);
+    return this.assets.filter((a) => a.kind === "screenshot" && !excluded.has(a.id) && (!options?.date || sameDay(new Date(a.takenAt), options.date))).slice(0, limit);
+  }
+  async getSimilarGroups(limit: number, date = new Date()): Promise<SimilarGroup[]> {
     const map = new Map<string, PhotoAsset[]>();
-    for (const a of this.assets) if (a.burstId) map.set(a.burstId, [...(map.get(a.burstId) ?? []), a]);
-    return [...map].slice(0, limit).map(([id, assets]) => ({ id, assets }));
+    for (const a of this.assets) if (a.burstId && sameDay(new Date(a.takenAt), date)) map.set(a.burstId, [...(map.get(a.burstId) ?? []), a]);
+    return [...map].filter(([, assets]) => assets.length > 1).slice(0, limit).map(([id, assets]) => ({ id, assets }));
   }
   async deleteAssets(ids: string[]) {
     const set = new Set(ids);
