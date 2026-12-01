@@ -32,6 +32,7 @@ use the editor.
 ## Project rules
 - Photo access goes through `PhotoLibraryProvider`; call `getPhotoProvider` only from effects/handlers so Capacitor detection selects `NativePhotoProvider` via `setPhotoProvider` without SSR side effects. Browser previews use mocks; native failures never fall back to samples.
 - The native iOS shell compiles and registers the PhotoKit `RewindPhotos` plugin from `native/ios`; its bridge contract lives in `native-provider.ts` so all screens use the same permission and deletion semantics.
+- Native similar-photo scans use on-device Vision revision-1 feature prints for today's non-screenshot assets and complete-link grouping in `SimilarPhotoGrouping.swift`; pin the revision and calibrate its cutoff on device to avoid chaining unrelated shots or uploading private photos.
 - Use shared safe-area classes and `viewport-fit=cover` for page spacing and reel controls so native status bars and home indicators do not cover content.
 - Cleanup metrics (streak, freed bytes, count) live in `src/lib/photos/metrics.ts` as pure functions persisted to localStorage — testable and works offline.
 - Use separate semantic photo-overlay foreground and selection-success tokens in the global stylesheet — photo captions stay legible independently of the page theme.

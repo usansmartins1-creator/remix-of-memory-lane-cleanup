@@ -1,10 +1,14 @@
 import Capacitor
 import Photos
 import UIKit
+import Vision
 
 /// Add this file to the wrapper's iOS App target and register the instance in its bridge.
 @objc(RewindPhotosPlugin)
 public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
+    // Home and cleanup can request a scan together; serialize work to bound
+    // thumbnail/Vision memory use. Nothing is uploaded or written to Photos.
+    private static let similarityQueue = DispatchQueue(label: "RewindPhotos.similarity", qos: .userInitiated)
     public let identifier = "RewindPhotosPlugin"
     public let jsName = "RewindPhotos"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -81,26 +85,100 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
         guard authorized(call) else { return }
         guard let day = requestedDay(call) else { call.reject("Invalid date"); return }
         let limit = max(0, min(call.getInt("limit") ?? 3, 30))
-        DispatchQueue.global(qos: .userInitiated).async {
-            var bursts: [String: [PHAsset]] = [:]
-            self.photos().enumerateObjects { asset, _, _ in
-                guard let burst = asset.burstIdentifier, let date = asset.creationDate,
-                      Calendar.current.isDate(date, inSameDayAs: day) else { return }
-                bursts[burst, default: []].append(asset)
+        guard limit > 0 else { call.resolve(["groups": []]); return }
+        Self.similarityQueue.async {
+            let calendar = Calendar.current
+            let start = calendar.startOfDay(for: day)
+            guard let end = calendar.date(byAdding: .day, value: 1, to: start) else {
+                call.reject("Invalid date"); return
             }
-            let selected = bursts.filter { $0.value.count > 1 }.sorted { $0.key < $1.key }.prefix(limit)
-            let work = DispatchGroup()
-            let lock = NSLock()
-            var output: [[String: Any]] = []
-            for (id, assets) in selected {
-                work.enter()
-                self.serialize(assets) { rows in
-                    lock.lock(); output.append(["id": id, "assets": rows]); lock.unlock()
-                    work.leave()
+            let options = PHFetchOptions()
+            options.includeAllBurstAssets = true
+            options.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate < %@", start as NSDate, end as NSDate)
+            options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+            var candidates: [PHAsset] = []
+            PHAsset.fetchAssets(with: .image, options: options).enumerateObjects { asset, _, _ in
+                if !asset.mediaSubtypes.contains(.photoScreenshot) { candidates.append(asset) }
+            }
+            // PhotoKit does not support sorting fetches by localIdentifier.
+            candidates.sort {
+                let firstDate = $0.creationDate ?? .distantPast
+                let secondDate = $1.creationDate ?? .distantPast
+                return firstDate == secondDate ? $0.localIdentifier < $1.localIdentifier : firstDate > secondDate
+            }
+            guard candidates.count > 1 else { call.resolve(["groups": []]); return }
+            do {
+                // Features, not full-size images, are retained during comparison.
+                // A failed/iCloud-unavailable image is an error, not "no matches".
+                let features = try candidates.map { asset in
+                    try autoreleasepool { try self.featurePrint(asset) }
                 }
+                let clusters = try SimilarPhotoGrouping.groups(count: candidates.count, limit: limit) { first, second in
+                    var distance: Float = 0
+                    try features[first].computeDistance(&distance, to: features[second])
+                    // Revision 1 is pinned: later Vision revisions use a different
+                    // distance scale. This deliberately conservative cutoff must
+                    // be calibrated with real-device near-duplicate fixtures.
+                    return distance.isFinite && distance <= 5.0
+                }
+                let work = DispatchGroup()
+                let lock = NSLock()
+                var output: [Int: [String: Any]] = [:]
+                var displayFailed = false
+                for (index, cluster) in clusters.enumerated() {
+                    let assets = cluster.map { candidates[$0] }
+                    guard let first = assets.first else { continue }
+                    work.enter()
+                    self.serialize(assets) { rows in
+                        lock.lock()
+                        if rows.count == assets.count {
+                            output[index] = ["id": "similar-" + first.localIdentifier, "assets": rows]
+                        } else {
+                            displayFailed = true
+                        }
+                        lock.unlock()
+                        work.leave()
+                    }
+                }
+                work.notify(queue: .main) {
+                    if displayFailed {
+                        call.reject("Similar photos were found, but couldn't be loaded. Check your iCloud connection and try again.")
+                    } else {
+                        call.resolve(["groups": clusters.indices.compactMap { output[$0] }])
+                    }
+                }
+            } catch {
+                call.reject("Similar photos couldn't be checked. Make sure your iCloud photos are available, then try again.", nil, error)
             }
-            work.notify(queue: .main) { call.resolve(["groups": output.sorted { ($0["id"] as? String ?? "") < ($1["id"] as? String ?? "") }]) }
         }
+    }
+
+    private func featurePrint(_ asset: PHAsset) throws -> VNFeaturePrintObservation {
+        let options = PHImageRequestOptions()
+        options.isSynchronous = true
+        options.deliveryMode = .highQualityFormat
+        options.resizeMode = .exact
+        options.isNetworkAccessAllowed = true
+        var thumbnail: UIImage?
+        var failure: Error?
+        PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: 384, height: 384), contentMode: .aspectFit, options: options) { image, info in
+            if (info?[PHImageResultIsDegradedKey] as? Bool) == true { return }
+            thumbnail = image
+            failure = info?[PHImageErrorKey] as? Error
+        }
+        if let failure = failure { throw failure }
+        guard let thumbnail = thumbnail, let data = thumbnail.jpegData(compressionQuality: 0.9) else {
+            throw NSError(domain: "RewindPhotos", code: 1, userInfo: [NSLocalizedDescriptionKey: "Photo thumbnail is unavailable."])
+        }
+        let request = VNGenerateImageFeaturePrintRequest()
+        request.revision = VNGenerateImageFeaturePrintRequestRevision1
+        request.imageCropAndScaleOption = .scaleFit
+        // Encoded UIImage data preserves orientation; do not assume CGImage .up.
+        try VNImageRequestHandler(data: data, options: [:]).perform([request])
+        guard let feature = request.results?.first as? VNFeaturePrintObservation else {
+            throw NSError(domain: "RewindPhotos", code: 2, userInfo: [NSLocalizedDescriptionKey: "Visual comparison is unavailable."])
+        }
+        return feature
     }
 
     private func size(_ asset: PHAsset, completion: @escaping (Int64) -> Void) {

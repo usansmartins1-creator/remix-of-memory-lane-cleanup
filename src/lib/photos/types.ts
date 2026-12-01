@@ -16,7 +16,7 @@ export interface PhotoAsset {
   width: number;
   height: number;
   exif?: ExifInfo;
-  burstId?: string; // groups similar photos
+  burstId?: string; // optional PhotoKit burst metadata; visual groups do not require it
   caption?: string;
 }
 export interface SimilarGroup {

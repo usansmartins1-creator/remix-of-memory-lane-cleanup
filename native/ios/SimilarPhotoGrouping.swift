@@ -1,0 +1,25 @@
+import Foundation
+
+/// Complete-link grouping: every pair in a group must match. A similar middle
+/// image cannot chain two unrelated images into the same deletion group.
+enum SimilarPhotoGrouping {
+    static func groups(count: Int, limit: Int, matches: (Int, Int) throws -> Bool) rethrows -> [[Int]] {
+        guard count > 1, limit > 0 else { return [] }
+        var clusters: [[Int]] = []
+        for index in 0..<count {
+            var destination: Int?
+            for clusterIndex in clusters.indices {
+                if try clusters[clusterIndex].allSatisfy({ try matches($0, index) }) {
+                    destination = clusterIndex
+                    break
+                }
+            }
+            if let destination = destination {
+                clusters[destination].append(index)
+            } else {
+                clusters.append([index])
+            }
+        }
+        return Array(clusters.filter { $0.count > 1 }.prefix(limit))
+    }
+}

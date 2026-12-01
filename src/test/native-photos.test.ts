@@ -40,6 +40,30 @@ describe("native photo access", () => {
     expect(await provider.requestPermission()).toBe(true);
   });
 
+  it("requests three visual groups for today and accepts ordinary photos without burst IDs", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 10, 30, 12));
+      const api = bridge();
+      const photos = ["ordinary-a", "ordinary-b"].map((id) => ({
+        id, uri: `data:image/jpeg;base64,${id}`, kind: "photo" as const,
+        takenAt: new Date(2026, 10, 30, 10).toISOString(), sizeBytes: 2048,
+        width: 1200, height: 900,
+      }));
+      vi.mocked(api.getSimilarGroups).mockResolvedValue({ groups: [{ id: "similar-ordinary-a", assets: photos }] });
+      const groups = await new NativePhotoProvider(api).getSimilarGroups(3);
+      expect(api.getSimilarGroups).toHaveBeenCalledWith({ date: "2026-11-30", limit: 3 });
+      expect(groups[0]?.assets.map((a) => a.id)).toEqual(["ordinary-a", "ordinary-b"]);
+      expect(groups[0]?.assets.every((a) => a.burstId === undefined)).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("propagates visual scan failures rather than returning empty or sample groups", async () => {
+    const api = bridge();
+    vi.mocked(api.getSimilarGroups).mockRejectedValue(new Error("Similar photos couldn't be checked"));
+    await expect(new NativePhotoProvider(api).getSimilarGroups(3)).rejects.toThrow("couldn't be checked");
+  });
+
   it("does not load or delete photos when permission is denied", async () => {
     const api = bridge("denied");
     const provider = new NativePhotoProvider(api);
