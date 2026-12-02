@@ -5,6 +5,8 @@ import { getPhotoProvider, type PhotoAsset, type SimilarGroup } from "@/lib/phot
 import { canSelectMore, formatBytes, MAX_KEEP_PER_GROUP } from "@/lib/photos/metrics";
 import { useMetrics } from "@/lib/photos/use-metrics";
 import { Button } from "@/components/ui/button";
+import { EXTRA_SCREENSHOTS, keptScreenshotIds, nextDays, rememberScreenshot } from "@/lib/photos/cleanup-state";
+import { refreshDailyReminder } from "@/lib/photos/reminders";
 
 export const Route = createFileRoute("/cleanup")({
   head: () => ({ meta: [
@@ -18,9 +20,9 @@ export const Route = createFileRoute("/cleanup")({
   component: Cleanup,
 });
 
-type Step = "screenshots" | "similar" | "done";
+type Step = "screenshots" | "screenshot-review" | "similar" | "done";
 
-function Cleanup() {
+export function Cleanup() {
   const { metrics, record } = useMetrics();
   const [step, setStep] = useState<Step>("screenshots");
   const [shots, setShots] = useState<PhotoAsset[]>([]);
@@ -31,62 +33,108 @@ function Cleanup() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [day, setDay] = useState<Date | null>(null);
+  const [remainingDays, setRemainingDays] = useState<Date[]>([]);
+  const [screenshotsOnly, setScreenshotsOnly] = useState(false);
+  const [batch, setBatch] = useState(0);
+  const [emptyBatch, setEmptyBatch] = useState(false);
+  const reviewed = useRef(new Set<string>());
+  const busy = useRef(false);
 
   useEffect(() => {
     const p = getPhotoProvider();
     let active = true;
-    setLoading(true);
-    setError("");
-    Promise.all([p.getScreenshots(10), p.getSimilarGroups(3)])
-      .then(([s, g]) => { if (active) { setShots(s); setGroups(g); if (!s.length) setStep("similar"); } })
+    const today = new Date();
+    setDay(today); setLoading(true); setError("");
+    Promise.all([p.getScreenshots(10, { date: today, excludeIds: keptScreenshotIds() }), p.getSimilarGroups(30, today)])
+      .then(([s, g]) => { if (active) { setShots(s); setGroups(g); setStep(s.length ? "screenshots" : "similar"); } })
       .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Your photos couldn't be loaded."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [attempt]);
 
+  const decide = (asset: PhotoAsset, keep: boolean) => {
+    reviewed.current.add(asset.id);
+    if (keep) {
+      try { rememberScreenshot(asset.id); }
+      catch { setError("This iPhone couldn't save your keep choice. It may appear again after you close Rewind."); }
+    } else setToDelete((items) => [...items, asset]);
+  };
+
+  const moreScreenshots = async (only = screenshotsOnly) => {
+    if (busy.current) return;
+    busy.current = true; setLoading(true); setError("");
+    try {
+      const assets = await getPhotoProvider().getScreenshots(EXTRA_SCREENSHOTS, { excludeIds: [...new Set([...keptScreenshotIds(), ...reviewed.current])] });
+      setShots(assets); setBatch((n) => n + 1); setEmptyBatch(!assets.length);
+      setScreenshotsOnly(only); setStep(assets.length ? "screenshots" : "screenshot-review");
+    } catch (e: unknown) { setError(e instanceof Error ? e.message : "More screenshots couldn't be loaded."); }
+    finally { setLoading(false); busy.current = false; }
+  };
+
   const finish = async (extra: PhotoAsset[]) => {
-    if (saving) return;
-    setSaving(true);
-    setError("");
+    if (busy.current) return;
+    busy.current = true; setSaving(true); setError("");
     const all = [...toDelete, ...extra];
     try {
-      const res = await getPhotoProvider().deleteAssets(all.map((a) => a.id));
+      const res = await getPhotoProvider().deleteAssets([...new Set(all.map((a) => a.id))]);
       if (res.deleted.length) record(res.deleted.length, res.freedBytes);
       setResult({ count: res.deleted.length, bytes: res.freedBytes });
-      setStep("done");
+      setToDelete([]); setStep("done");
+      void refreshDailyReminder().catch(() => { setError("Cleanup is saved, but the daily reminder couldn't be refreshed. Open home to try again."); });
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Deletion wasn't completed. No cleanup was recorded.");
-    } finally { setSaving(false); }
+    } finally { setSaving(false); busy.current = false; }
   };
+
+  const startDay = async (dates: Date[]) => {
+    const target = dates[0];
+    if (!target || busy.current) return;
+    busy.current = true; setLoading(true); setError("");
+    try {
+      const found = await getPhotoProvider().getSimilarGroups(30, target);
+      setDay(target); setRemainingDays(dates.slice(1)); setGroups(found);
+      setScreenshotsOnly(false); setStep("similar");
+    } catch (e: unknown) { setError(e instanceof Error ? e.message : "That day's photos couldn't be loaded."); }
+    finally { setLoading(false); busy.current = false; }
+  };
+  const dateLabel = day?.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) ?? "Today";
 
   return (
     <main className="safe-page mx-auto flex min-h-screen max-w-md flex-col px-5">
       <header className="mb-4 flex items-center gap-3">
         <Link to="/" aria-label="Back" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-card"><ArrowLeft className="h-5 w-5" /></Link>
         <div className="min-w-0 flex-1">
-          <p className="text-xs uppercase tracking-widest text-primary">Step {step === "screenshots" ? 1 : step === "similar" ? 2 : 3} of 3</p>
-          <h1 className="font-display text-2xl font-bold">{step === "screenshots" ? "Screenshots" : step === "similar" ? "Memories to keep" : "All clean"}</h1>
+          <p className="text-xs uppercase tracking-widest text-primary">{dateLabel}</p>
+          <h1 className="font-display text-2xl font-bold">{step === "screenshots" || step === "screenshot-review" ? "Screenshots" : step === "similar" ? "Memories to keep" : "Cleanup complete"}</h1>
         </div>
-        <span className="shrink-0 text-sm text-muted-foreground">{formatBytes(toDelete.reduce((s, a) => s + a.sizeBytes, 0))}</span>
       </header>
-
-      {loading && <p className="py-8 text-muted-foreground">Loading your photos…</p>}
-      {error && <div role="alert" className="mb-4 border-y border-border py-4"><p className="mb-3 text-sm text-destructive">{error}</p>{!shots.length && !groups.length && <Button onClick={() => setAttempt((a) => a + 1)}>Try again</Button>}</div>}
-      {!loading && step === "screenshots" && shots.length > 0 && <SwipeDeck items={shots} onDecide={(a, keep) => !keep && setToDelete((d) => [...d, a])} onEmpty={() => setStep("similar")} />}
-      {!loading && step === "similar" && (groups.length ? <SimilarPicker groups={groups} saving={saving} onDone={(del) => finish(del)} /> : !error && <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 text-center"><h2 className="font-display text-2xl font-bold">No similar photos today</h2><p className="text-sm text-muted-foreground">{toDelete.length ? `${toDelete.length} screenshots ready to remove` : "Nothing to clean up today."}</p><Button disabled={saving} onClick={() => finish([])}>{saving ? "Removing…" : toDelete.length ? "Finish cleanup" : "Done"}</Button></div>)}
-      {!loading && step === "similar" && !groups.length && error && toDelete.length > 0 && <Button disabled={saving} onClick={() => finish([])}>Retry cleanup</Button>}
-      {step === "done" && result && (
-        <div className="flex flex-1 flex-col items-center justify-center text-center animate-in fade-in zoom-in-95">
-          <div className="grid h-20 w-20 place-items-center rounded-full bg-accent text-accent-foreground"><Check className="h-10 w-10" /></div>
-          <h2 className="mt-5 font-display text-3xl font-bold">{formatBytes(result.bytes)} freed</h2>
-          <p className="text-muted-foreground">{result.count} items removed today</p>
-          <div className="mt-6 grid w-full grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-card p-4"><Flame className="mx-auto h-5 w-5 text-primary" /><p className="mt-1 font-display text-2xl font-bold">{metrics.streak}</p><p className="text-xs text-muted-foreground">day streak</p></div>
-            <div className="rounded-2xl bg-card p-4"><HardDrive className="mx-auto h-5 w-5 text-accent" /><p className="mt-1 font-display text-2xl font-bold">{formatBytes(metrics.freedBytes)}</p><p className="text-xs text-muted-foreground">freed all‑time</p></div>
-          </div>
-          <Link to="/" className="mt-8 rounded-full bg-primary px-6 py-3 font-semibold text-primary-foreground">Back home</Link>
+      {loading && <p role="status" className="py-8 text-muted-foreground">Loading your photos…</p>}
+      {error && <div role="alert" className="mb-4 border-y border-border py-4"><p className="mb-3 text-sm text-destructive">{error}</p>{!shots.length && !groups.length && step !== "done" && <Button onClick={() => setAttempt((a) => a + 1)}>Try again</Button>}</div>}
+      {!loading && step === "screenshots" && shots.length > 0 && <SwipeDeck key={batch} items={shots} onDecide={decide} onEmpty={() => setStep("screenshot-review")} />}
+      {!loading && step === "screenshot-review" && <div className="flex flex-1 flex-col items-center justify-center gap-5 py-10 text-center">
+        <Check className="h-12 w-12 text-success" />
+        <h2 className="font-display text-2xl font-bold">{emptyBatch ? "No more screenshots" : "Screenshots reviewed"}</h2>
+        <p className="text-sm text-muted-foreground">{toDelete.length} ready to remove</p>
+        <Button onClick={() => moreScreenshots()}>Swipe 50 more screenshots</Button>
+        <Button variant="outline" disabled={saving} onClick={() => screenshotsOnly ? finish([]) : setStep("similar")}>{screenshotsOnly ? saving ? "Removing…" : "Finish screenshots" : "Continue to similar photos"}</Button>
+      </div>}
+      {!loading && step === "similar" && (groups.length ? <SimilarPicker key={day?.getTime()} groups={groups} saving={saving} onDone={finish} /> : !error && <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 text-center"><h2 className="font-display text-2xl font-bold">No similar photos on this day</h2><p className="text-sm text-muted-foreground">{toDelete.length ? `${toDelete.length} screenshots ready to remove` : "Nothing to clean up on this day."}</p><Button disabled={saving} onClick={() => finish([])}>{saving ? "Removing…" : "Finish this day"}</Button></div>)}
+      {!loading && step === "similar" && !groups.length && error && <Button disabled={saving} onClick={() => finish([])}>Retry cleanup</Button>}
+      {!loading && step === "done" && result && <div className="flex flex-1 flex-col items-center justify-center py-8 text-center animate-in fade-in zoom-in-95">
+        <div className="grid h-20 w-20 place-items-center rounded-full bg-accent text-accent-foreground"><Check className="h-10 w-10" /></div>
+        <h2 className="mt-5 font-display text-3xl font-bold">{formatBytes(result.bytes)} removed</h2>
+        <p className="text-muted-foreground">{result.count} items removed · {dateLabel}</p>
+        <div className="mt-6 grid w-full grid-cols-2 gap-3">
+          <div className="rounded-2xl bg-card p-4"><Flame className="mx-auto h-5 w-5 text-primary" /><p className="mt-1 font-display text-2xl font-bold">{metrics.streak}</p><p className="text-xs text-muted-foreground">day streak</p></div>
+          <div className="rounded-2xl bg-card p-4"><HardDrive className="mx-auto h-5 w-5 text-primary" /><p className="mt-1 font-display text-2xl font-bold">{formatBytes(metrics.freedBytes)}</p><p className="text-xs text-muted-foreground">removed all-time</p></div>
         </div>
-      )}
+        <div className="mt-7 flex w-full flex-col gap-3">
+          {remainingDays.length > 0 ? <><p className="text-sm text-muted-foreground">{remainingDays.length} days left · Next: {remainingDays[0]?.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p><Button onClick={() => startDay(remainingDays)}>Continue to next day</Button></> : day && <><Button onClick={() => startDay(nextDays(day, -1))}>Clean 5 days before</Button><Button variant="outline" onClick={() => startDay(nextDays(day, 1))}>Clean 5 days ahead</Button></>}
+          <Button variant="outline" onClick={() => moreScreenshots(true)}>Swipe 50 more screenshots</Button>
+        </div>
+        <Link to="/" className="mt-7 text-sm font-semibold text-primary">Back home</Link>
+      </div>}
     </main>
   );
 }
@@ -96,14 +144,19 @@ function SwipeDeck({ items, onDecide, onEmpty }: { items: PhotoAsset[]; onDecide
   const [dx, setDx] = useState(0);
   const [fly, setFly] = useState<0 | 1 | -1>(0);
   const start = useRef<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deciding = useRef(false);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const cur = items[idx];
 
   useEffect(() => { if (items.length && idx >= items.length) onEmpty(); }, [idx, items.length, onEmpty]);
 
   const decide = (keep: boolean) => {
-    if (!cur || fly) return;
+    if (!cur || deciding.current) return;
+    deciding.current = true;
+    onDecide(cur, keep);
     setFly(keep ? 1 : -1);
-    setTimeout(() => { onDecide(cur, keep); setIdx((i) => i + 1); setDx(0); setFly(0); }, 250);
+    timer.current = setTimeout(() => { setIdx((i) => i + 1); setDx(0); setFly(0); deciding.current = false; }, 250);
   };
   const offset = fly ? fly * 600 : dx;
 
@@ -120,6 +173,7 @@ function SwipeDeck({ items, onDecide, onEmpty }: { items: PhotoAsset[]; onDecide
               style={{ transform: top ? `translateX(${offset}px) rotate(${offset / 18}deg)` : `scale(${1 - depth * 0.05}) translateY(${depth * 14}px)`, transition: start.current !== null && top ? "none" : "transform 250ms ease" }}
               onPointerDown={top ? (e) => { start.current = e.clientX; (e.target as HTMLElement).setPointerCapture(e.pointerId); } : undefined}
               onPointerMove={top ? (e) => start.current !== null && setDx(e.clientX - start.current) : undefined}
+              onPointerCancel={top ? () => { start.current = null; setDx(0); } : undefined}
               onPointerUp={top ? () => { start.current = null; if (Math.abs(dx) > 100) decide(dx > 0); else setDx(0); } : undefined}
             >
               <img src={a.uri} alt="Screenshot" draggable={false} className="h-full w-full object-contain" />

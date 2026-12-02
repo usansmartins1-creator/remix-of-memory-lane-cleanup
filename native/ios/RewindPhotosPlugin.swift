@@ -2,6 +2,8 @@ import Capacitor
 import Photos
 import UIKit
 import Vision
+import UserNotifications
+import AVFAudio
 
 /// Add this file to the wrapper's iOS App target and register the instance in its bridge.
 @objc(RewindPhotosPlugin)
@@ -16,8 +18,44 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getOnThisDay", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getScreenshots", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSimilarGroups", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "deleteAssets", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "deleteAssets", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "scheduleReminder", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancelReminder", returnType: CAPPluginReturnPromise)
     ]
+
+    public override func load() {
+        // WKWebView music should remain audible with the iPhone silent switch on.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+    }
+
+    @objc func scheduleReminder(_ call: CAPPluginCall) {
+        guard let body = call.getString("body"), !body.isEmpty else { call.reject("Missing reminder text"); return }
+        let hour = call.getInt("hour") ?? 9
+        let minute = call.getInt("minute") ?? 0
+        guard (0...23).contains(hour), (0...59).contains(minute) else { call.reject("Invalid reminder time"); return }
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound]) { granted, error in
+            guard error == nil else { call.reject("Notification permission couldn't be checked", nil, error); return }
+            guard granted else { call.resolve(["enabled": false]); return }
+            let content = UNMutableNotificationContent()
+            content.title = "Your daily Rewind"
+            content.body = body
+            content.sound = .default
+            let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: hour, minute: minute), repeats: true)
+            // A stable identifier replaces the previous estimate instead of stacking alerts.
+            let request = UNNotificationRequest(identifier: "rewind.daily", content: content, trigger: trigger)
+            center.add(request) { error in
+                if let error = error { call.reject("The daily reminder couldn't be saved", nil, error) }
+                else { call.resolve(["enabled": true]) }
+            }
+        }
+    }
+
+    @objc func cancelReminder(_ call: CAPPluginCall) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["rewind.daily"])
+        call.resolve()
+    }
 
     @objc func requestPermission(_ call: CAPPluginCall) {
         PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
@@ -71,11 +109,18 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func getScreenshots(_ call: CAPPluginCall) {
         guard authorized(call) else { return }
         let limit = max(0, min(call.getInt("limit") ?? 10, 100))
+        let excluded = Set(call.getArray("excludeIds", String.self) ?? [])
+        let day = requestedDay(call)
+        if call.getString("date") != nil && day == nil { call.reject("Invalid date"); return }
         DispatchQueue.global(qos: .userInitiated).async {
             var matches: [PHAsset] = []
             self.photos().enumerateObjects { asset, _, stop in
                 if matches.count >= limit { stop.pointee = true; return }
-                if asset.mediaSubtypes.contains(.photoScreenshot) { matches.append(asset) }
+                guard !excluded.contains(asset.localIdentifier), asset.mediaSubtypes.contains(.photoScreenshot) else { return }
+                if let day = day {
+                    guard let created = asset.creationDate, Calendar.current.isDate(created, inSameDayAs: day) else { return }
+                }
+                matches.append(asset)
             }
             self.serialize(matches) { call.resolve(["assets": $0]) }
         }

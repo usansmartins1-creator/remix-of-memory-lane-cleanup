@@ -5,6 +5,8 @@ import { getPhotoProvider, type PhotoAsset } from "@/lib/photos/service";
 import { currentStreak, formatBytes } from "@/lib/photos/metrics";
 import { useMetrics } from "@/lib/photos/use-metrics";
 import { Button } from "@/components/ui/button";
+import { DailyReminder } from "@/components/daily-reminder";
+import { keptScreenshotIds } from "@/lib/photos/cleanup-state";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -32,7 +34,7 @@ function Home() {
     setLibraryName(p.name);
     setLoading(true);
     setError("");
-    Promise.all([p.getOnThisDay(new Date()), p.getScreenshots(10), p.getSimilarGroups(3)])
+    Promise.all([p.getOnThisDay(new Date()), p.getScreenshots(10, { date: new Date(), excludeIds: keptScreenshotIds() }), p.getSimilarGroups(30)])
       .then(([m, s, g]) => { if (active) { setMemories(m); setCounts({ ss: s.length, groups: g.length }); } })
       .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Your photo library couldn't be loaded."); })
       .finally(() => { if (active) setLoading(false); });
@@ -81,6 +83,7 @@ function Home() {
         </div>
         <ChevronRight className="h-6 w-6 shrink-0 text-muted-foreground" />
       </Link>}
+      <DailyReminder />
       {libraryName && <p className="mt-6 text-center text-xs text-muted-foreground">Library: {libraryName}</p>}
     </main>
   );

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
-import music from "@/assets/memories_piano_loop.mp3.asset.json";
+import { useEffect, useState } from "react";
+import { useReelAudio } from "@/lib/photos/use-reel-audio";
 import { X, MapPin, Camera, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { getPhotoProvider, type PhotoAsset } from "@/lib/photos/service";
 import { Button } from "@/components/ui/button";
@@ -42,33 +42,7 @@ function Memories() {
     return () => clearTimeout(t);
   }, [i, paused, items.length]);
 
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const fadeRef = useRef<number | null>(null);
-  const [soundOn, setSoundOn] = useState(true);
-  const fadeTo = (target: number, after?: () => void) => {
-    const a = audioRef.current; if (!a) return;
-    if (fadeRef.current) clearInterval(fadeRef.current);
-    fadeRef.current = window.setInterval(() => {
-      const next = a.volume + (target > a.volume ? 0.04 : -0.06);
-      if ((target > a.volume && next >= target) || (target <= a.volume && next <= target)) {
-        a.volume = Math.max(0, Math.min(1, target)); if (fadeRef.current) clearInterval(fadeRef.current); fadeRef.current = null; after?.();
-      } else a.volume = Math.max(0, Math.min(1, next));
-    }, 60);
-  };
-  const shouldPlay = soundOn && !paused && items.length > 0 && i < items.length;
-  useEffect(() => {
-    const a = audioRef.current; if (!a) return;
-    if (shouldPlay) {
-      if (a.paused) a.volume = 0;
-      a.play().then(() => fadeTo(0.5)).catch(() => setSoundOn(false));
-    } else fadeTo(0, () => a.pause());
-  }, [shouldPlay]);
-  useEffect(() => () => { if (fadeRef.current) clearInterval(fadeRef.current); audioRef.current?.pause(); }, []);
-  const toggleSound = () => {
-    const a = audioRef.current;
-    if (!soundOn && a) { a.volume = 0; a.play().then(() => setSoundOn(true)).catch(() => {}); }
-    else setSoundOn(false);
-  };
+  const { audioRef, soundOn, toggleSound, source, audioError, resumeSoundFromGesture, onAudioError } = useReelAudio(!paused && !loading && items.length > 0 && i < items.length);
 
   const done = items.length > 0 && i >= items.length;
   const cur = items[Math.min(i, items.length - 1)];
@@ -90,12 +64,14 @@ function Memories() {
           </div>
         ))}
       </div>
-      <audio ref={audioRef} src={music.url} loop preload="auto" />
+      <audio ref={audioRef} src={source} crossOrigin="anonymous" loop playsInline preload="auto" onError={onAudioError} />
       <div className="reel-controls absolute right-3 z-20 flex gap-2">
-        <Button variant="secondary" size="icon" aria-label={soundOn ? "Mute music" : "Play music"} onClick={toggleSound} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card">{soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</Button>
-        <Button variant="secondary" size="icon" aria-label={paused ? "Play" : "Pause"} onClick={() => setPaused((p) => !p)} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card">{paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</Button>
+        <Button variant="secondary" size="icon" title={soundOn ? "Mute music" : "Play music"} aria-label={soundOn ? "Mute music" : "Play music"} disabled={loading || !items.length || i >= items.length} onClick={toggleSound} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card">{soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</Button>
+        <Button variant="secondary" size="icon" aria-label={paused ? "Play" : "Pause"} onClick={() => { if (paused) resumeSoundFromGesture(); setPaused((p) => !p); }} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card">{paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</Button>
         <Link to="/" aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card"><X className="h-5 w-5" /></Link>
       </div>
+
+      {audioError && <p role="status" className="reel-caption absolute inset-x-5 bottom-0 z-30 rounded-lg bg-card p-3 text-sm text-foreground">{audioError}</p>}
 
       {!done && items.length > 0 && (
         <>
@@ -123,7 +99,7 @@ function Memories() {
             <h2 className="font-display text-4xl font-bold">That's today's rewind</h2>
             <p className="mt-2 text-muted-foreground">Now give your camera roll a quick tidy.</p>
             <div className="mt-6 flex justify-center gap-3">
-              <Button variant="outline" onClick={() => setI(0)} className="h-auto rounded-full border border-border px-5 py-3 font-semibold">Replay</Button>
+              <Button variant="outline" onClick={() => { resumeSoundFromGesture(); setI(0); }} className="h-auto rounded-full border border-border px-5 py-3 font-semibold">Replay</Button>
               <Link to="/cleanup" className="rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground">Start cleanup</Link>
             </div>
           </div>

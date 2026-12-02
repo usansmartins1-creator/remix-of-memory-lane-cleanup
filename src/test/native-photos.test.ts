@@ -40,6 +40,18 @@ describe("native photo access", () => {
     expect(await provider.requestPermission()).toBe(true);
   });
 
+  it("passes remembered IDs and today's filter to PhotoKit before the screenshot limit", async () => {
+    const api = bridge();
+    await new NativePhotoProvider(api).getScreenshots(50, { excludeIds: ["kept-ios-photo"], date: new Date(2026, 11, 2) });
+    expect(api.getScreenshots).toHaveBeenCalledWith({ limit: 50, excludeIds: ["kept-ios-photo"], date: "2026-12-02" });
+  });
+
+  it("scans the explicitly selected cleanup day instead of always using today", async () => {
+    const api = bridge();
+    await new NativePhotoProvider(api).getSimilarGroups(30, new Date(2026, 10, 27));
+    expect(api.getSimilarGroups).toHaveBeenCalledWith({ limit: 30, date: "2026-11-27" });
+  });
+
   it("requests three visual groups for today and accepts ordinary photos without burst IDs", async () => {
     vi.useFakeTimers();
     try {

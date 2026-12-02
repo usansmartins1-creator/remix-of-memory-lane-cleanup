@@ -45,15 +45,16 @@ until the plugin is compiled and tested on a device.
 - On This Day uses the device's local date and previous years.
 - Screenshots use PhotoKit's screenshot subtype, not filename guesses.
 - Similar groups use **Apple Vision visual feature prints** for all accessible
-  non-screenshot photos taken today (the device's local calendar date), including
-  ordinary separate shots and bursts. Older photos are outside the daily task.
+  non-screenshot photos taken on the selected day (the device's local calendar date), including
+  ordinary separate shots and bursts. The initial daily task uses today; success
+  offers five days before or ahead, requiring Continue after every completed day.
   Matching runs on-device; no images or features are uploaded. PhotoKit may
   download iCloud thumbnails when needed. Limited access restricts the scan to
   the user's selected photos.
 - Vision revision 1 is pinned with a conservative distance cutoff of 5.0.
   Every pair in a group must match: matching A–B and B–C alone cannot put an
   unrelated A–C pair in one group. Singletons are excluded; the existing bridge
-  limit returns at most three groups for the daily cleanup. This is similarity,
+  limit returns at most 30 groups for each day's cleanup. This is similarity,
   not a guarantee of duplicates: the user still chooses what to keep and Apple
   confirms deletion. Validate/calibrate the cutoff on representative iPhone
   photos before releasing; it may miss more heavily edited or cropped shots.
@@ -93,3 +94,40 @@ Photos access, rotated/edited shots, and unavailable iCloud photos. Select keep
 images, finish cleanup, cancel Apple's prompt first, then confirm a deletion
 and verify the result/metrics. Device compilation and these checks must run in
 the external wrapper; they cannot be verified in the browser preview.
+
+## Screenshot decisions, music, and daily reminders
+
+Replace `RewindPhotosPlugin.swift` with the latest version, sync, rebuild, and
+reinstall the wrapper. Keep the existing bridge registration and grouping file.
+The new screenshot options (`excludeIds`, optional local `date`) must be compiled
+into the installed plugin: older binaries ignore remembered exclusions.
+The first batch is up to ten of today's screenshots; additional batches request
+50 across all dates, excluding all kept IDs and the current session's reviewed IDs
+before the limit. Keep choices persist as IDs on this device. Removing app data
+also removes these choices. Deletion still requires Apple's confirmation.
+
+Music starts when the user presses the sound control; Web Audio provides the
+fade on iOS, where element volume is not reliably writable. The plugin configures
+the audio session for playback so the silent switch does not silence the reel.
+Bundled `capacitor://localhost` content requests the music from
+`https://memory-lane-cleanup.lovable.app`; publish this app first. If you move to
+another published host, update the origin in `musicSource`. Hosted wrappers use
+their existing origin. Verify sound with the silent switch on/off, mute/unmute,
+pause/resume, reel completion, and close. A network connection is needed for music.
+
+The home screen offers an opt-in **9 AM local time** reminder. This uses Apple's
+local notifications, not remote/APNs/FCM delivery: no Firebase service account,
+push entitlement, server, or uploaded library is needed. The native plugin adds
+one repeating calendar notification (`rewind.daily`), replacing it on refresh;
+turning the reminder off removes it. Allow notifications when prompted. If
+denied, enable them in iPhone Settings and try again. System Focus/notification
+settings can defer delivery.
+
+The amount is a conservative **latest-scan estimate**, not a promised fresh scan
+while the app is closed: iOS does not guarantee background PhotoKit/Vision scans.
+It uses up to 100 unkept screenshots from today and up to 30 similar groups,
+estimating deletion after keeping the three largest images in each group.
+The notification names the scan date. Opening/returning to home and completing
+cleanup refresh the estimate; it can become stale while the app remains closed.
+Photos stay on-device. Verify 9 AM delivery, denial, disabling, changing timezone,
+and the estimate refresh on a real iPhone; browser tests mock the native bridge.
