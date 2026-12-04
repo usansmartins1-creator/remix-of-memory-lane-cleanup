@@ -64,7 +64,7 @@ function Memories() {
           </div>
         ))}
       </div>
-      <audio ref={audioRef} src={source} crossOrigin="anonymous" loop playsInline preload="auto" onError={onAudioError} />
+      <audio ref={audioRef} src={source} loop playsInline preload="auto" onError={onAudioError} />
       <div className="reel-controls absolute right-3 z-20 flex gap-2">
         <Button variant="secondary" size="icon" title={soundOn ? "Mute music" : "Play music"} aria-label={soundOn ? "Mute music" : "Play music"} disabled={loading || !items.length || i >= items.length} onClick={toggleSound} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card">{soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</Button>
         <Button variant="secondary" size="icon" aria-label={paused ? "Play" : "Pause"} onClick={() => { if (paused) resumeSoundFromGesture(); setPaused((p) => !p); }} className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card">{paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</Button>

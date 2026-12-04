@@ -1,0 +1,452 @@
+[
+  {
+    "file": "memory-01.mp3",
+    "title": "Almost Floating",
+    "sourceTitle": "Almost Floating",
+    "sourceFilename": "almost-floating.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-02.mp3",
+    "title": "Aurora on Mute",
+    "sourceTitle": "Aurora on Mute",
+    "sourceFilename": "aurora-on-mute.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-03.mp3",
+    "title": "Blue Below the Surface",
+    "sourceTitle": "Blue Below the Surface",
+    "sourceFilename": "blue-below-the-surface.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-04.mp3",
+    "title": "Cathedral Hiss",
+    "sourceTitle": "Cathedral Hiss",
+    "sourceFilename": "cathedral-hiss.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-05.mp3",
+    "title": "Deep Space Loop",
+    "sourceTitle": "Deep Space Loop",
+    "sourceFilename": "deep-space-loop.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-06.mp3",
+    "title": "Drifting Through Fog",
+    "sourceTitle": "Drifting Through Fog",
+    "sourceFilename": "drifting-through-fog.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-07.mp3",
+    "title": "First Light on the Ridge",
+    "sourceTitle": "First Light on the Ridge",
+    "sourceFilename": "first-light-on-the-ridge.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-08.mp3",
+    "title": "Ghosts on the Hillside",
+    "sourceTitle": "Ghosts on the Hillside",
+    "sourceFilename": "ghosts-on-the-hillside.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-09.mp3",
+    "title": "Glasshouse Ghosts",
+    "sourceTitle": "Glasshouse Ghosts",
+    "sourceFilename": "glasshouse-ghosts.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-10.mp3",
+    "title": "Green After Midnight",
+    "sourceTitle": "Green After Midnight",
+    "sourceFilename": "green-after-midnight.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-11.mp3",
+    "title": "Misty Mountain Sunrise",
+    "sourceTitle": "Misty Mountain Sunrise",
+    "sourceFilename": "misty-mountain-sunrise.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-12.mp3",
+    "title": "Moonlit Moss",
+    "sourceTitle": "Moonlit Moss",
+    "sourceFilename": "moonlit-moss.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-13.mp3",
+    "title": "Orbiting in Silence",
+    "sourceTitle": "Orbiting in Silence",
+    "sourceFilename": "orbiting-in-silence.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-14.mp3",
+    "title": "Polar Afterglow",
+    "sourceTitle": "Polar Afterglow",
+    "sourceFilename": "polar-afterglow.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-15.mp3",
+    "title": "Satellite Lullaby",
+    "sourceTitle": "Satellite Lullaby",
+    "sourceFilename": "satellite-lullaby.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-16.mp3",
+    "title": "Sea Glass Evening",
+    "sourceTitle": "Sea Glass Evening",
+    "sourceFilename": "sea-glass-evening.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-17.mp3",
+    "title": "Soft Weightless Hours",
+    "sourceTitle": "Soft Weightless Hours",
+    "sourceFilename": "soft-weightless-hours.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-18.mp3",
+    "title": "Stained Glass Static",
+    "sourceTitle": "Stained Glass Static",
+    "sourceFilename": "stained-glass-static.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-19.mp3",
+    "title": "Tide Pools at Twilight",
+    "sourceTitle": "Tide Pools at Twilight",
+    "sourceFilename": "tide-pools-at-twilight.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-20.mp3",
+    "title": "Underwater Dreamscape",
+    "sourceTitle": "Underwater Dreamscape",
+    "sourceFilename": "underwater-dreamscape.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-21.mp3",
+    "title": "Warm Constellations",
+    "sourceTitle": "Warm Constellations",
+    "sourceFilename": "warm-constellations.mp3",
+    "category": "ambient-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-22.mp3",
+    "title": "Dusk Between Stoops",
+    "sourceTitle": "Dusk Between Stoops",
+    "sourceFilename": "dusk-between-stoops.mp3",
+    "category": "chillhop",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-23.mp3",
+    "title": "Dust on the Morning Keys",
+    "sourceTitle": "Dust on the Morning Keys",
+    "sourceFilename": "dust-on-the-morning-keys.mp3",
+    "category": "chillhop",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-24.mp3",
+    "title": "Glow on the Overpass",
+    "sourceTitle": "Glow on the Overpass",
+    "sourceFilename": "glow-on-the-overpass.mp3",
+    "category": "chillhop",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-25.mp3",
+    "title": "Porchlight Golden Hour",
+    "sourceTitle": "Porchlight Golden Hour",
+    "sourceFilename": "porchlight-golden-hour.mp3",
+    "category": "chillhop",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-26.mp3",
+    "title": "Sidewalk Slow Jam",
+    "sourceTitle": "Sidewalk Slow Jam",
+    "sourceFilename": "sidewalk-slow-jam.mp3",
+    "category": "chillhop",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-27.mp3",
+    "title": "Soft Gold Sky",
+    "sourceTitle": "Soft Gold Sky",
+    "sourceFilename": "soft-gold-sky.mp3",
+    "category": "chillhop",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-28.mp3",
+    "title": "Sunset Offbeat",
+    "sourceTitle": "Sunset Offbeat",
+    "sourceFilename": "sunset-offbeat.mp3",
+    "category": "chillhop",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-29.mp3",
+    "title": "Window Seat Daydream",
+    "sourceTitle": "Window Seat Daydream",
+    "sourceFilename": "window-seat-daydream.mp3",
+    "category": "chillhop",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-30.mp3",
+    "title": "Bamboo Shadow Waltz",
+    "sourceTitle": "Bamboo Shadow Waltz",
+    "sourceFilename": "bamboo-shadow-waltz.mp3",
+    "category": "asian-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-31.mp3",
+    "title": "Bells Before Sunrise",
+    "sourceTitle": "Bells Before Sunrise",
+    "sourceFilename": "bells-before-sunrise.mp3",
+    "category": "asian-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-32.mp3",
+    "title": "Lanterns in Slow Motion",
+    "sourceTitle": "Lanterns in Slow Motion",
+    "sourceFilename": "lanterns-in-slow-motion.mp3",
+    "category": "asian-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-33.mp3",
+    "title": "Misty Steam Quiet Dreams",
+    "sourceTitle": "Misty Steam Quiet Dreams",
+    "sourceFilename": "misty-steam-quiet-dreams.mp3",
+    "category": "asian-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-34.mp3",
+    "title": "Moon Through Bamboo",
+    "sourceTitle": "Moon Through Bamboo",
+    "sourceFilename": "moon-through-bamboo.mp3",
+    "category": "asian-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-35.mp3",
+    "title": "Paper Lantern Rain",
+    "sourceTitle": "Paper Lantern Rain",
+    "sourceFilename": "paper-lantern-rain.mp3",
+    "category": "asian-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-36.mp3",
+    "title": "Teacup Morning Fog",
+    "sourceTitle": "Teacup Morning Fog",
+    "sourceFilename": "teacup-morning-fog.mp3",
+    "category": "asian-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-37.mp3",
+    "title": "Temple at Dawn",
+    "sourceTitle": "Temple at Dawn",
+    "sourceFilename": "temple-at-dawn.mp3",
+    "category": "asian-lofi",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-38.mp3",
+    "title": "3AM Sink Light",
+    "sourceTitle": "3AM Sink Light",
+    "sourceFilename": "3am-sink-light.mp3",
+    "category": "soul-rnb",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-39.mp3",
+    "title": "Barefoot in the Kitchen",
+    "sourceTitle": "Barefoot in the Kitchen",
+    "sourceFilename": "barefoot-in-the-kitchen.mp3",
+    "category": "soul-rnb",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-40.mp3",
+    "title": "Candle Wax Heart",
+    "sourceTitle": "Candle Wax Heart",
+    "sourceFilename": "candle-wax-heart.mp3",
+    "category": "soul-rnb",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-41.mp3",
+    "title": "Envelope on the Bed",
+    "sourceTitle": "Envelope on the Bed",
+    "sourceFilename": "envelope-on-the-bed.mp3",
+    "category": "soul-rnb",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-42.mp3",
+    "title": "Golden Afternoon Groove",
+    "sourceTitle": "Golden Afternoon Groove",
+    "sourceFilename": "golden-afternoon-groove.mp3",
+    "category": "soul-rnb",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-43.mp3",
+    "title": "Honey on the Speakers",
+    "sourceTitle": "Honey on the Speakers",
+    "sourceFilename": "honey-on-the-speakers.mp3",
+    "category": "soul-rnb",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-44.mp3",
+    "title": "Kitchen After the Party",
+    "sourceTitle": "Kitchen After the Party",
+    "sourceFilename": "kitchen-after-the-party.mp3",
+    "category": "soul-rnb",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-45.mp3",
+    "title": "Lazy Love Letter Afternoon",
+    "sourceTitle": "Lazy Love Letter Afternoon",
+    "sourceFilename": "lazy-love-letter-afternoon.mp3",
+    "category": "soul-rnb",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-46.mp3",
+    "title": "Midnight Notes on the Floor",
+    "sourceTitle": "Midnight Notes on the Floor",
+    "sourceFilename": "midnight-notes-on-the-floor.mp3",
+    "category": "soul-rnb",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-47.mp3",
+    "title": "Midnight Table Talk",
+    "sourceTitle": "Midnight Table Talk",
+    "sourceFilename": "midnight-table-talk.mp3",
+    "category": "soul-rnb",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-48.mp3",
+    "title": "Old Photos New Heart",
+    "sourceTitle": "Old Photos New Heart",
+    "sourceFilename": "old-photos-new-heart.mp3",
+    "category": "soul-rnb",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-49.mp3",
+    "title": "Polaroids in A Shoebox",
+    "sourceTitle": "Polaroids in A Shoebox",
+    "sourceFilename": "polaroids-in-a-shoebox.mp3",
+    "category": "soul-rnb",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  },
+  {
+    "file": "memory-50.mp3",
+    "title": "Porcelain Heartbeat",
+    "sourceTitle": "Porcelain Heartbeat",
+    "sourceFilename": "porcelain-heartbeat.mp3",
+    "category": "soul-rnb",
+    "source": "https://github.com/btahir/open-lofi",
+    "license": "CC0-1.0"
+  }
+]

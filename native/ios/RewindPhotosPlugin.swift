@@ -151,21 +151,52 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
                 let secondDate = $1.creationDate ?? .distantPast
                 return firstDate == secondDate ? $0.localIdentifier < $1.localIdentifier : firstDate > secondDate
             }
-            guard candidates.count > 1 else { call.resolve(["groups": []]); return }
+            guard candidates.count > 1 else {
+                call.resolve([
+                    "groups": [],
+                    "diagnostics": [
+                        "assetCount": candidates.count,
+                        "comparisons": 0,
+                        "matchedPairs": 0,
+                        "nearestDistance": NSNull(),
+                        "threshold": SimilarPhotoGrouping.distanceCutoff
+                    ]
+                ])
+                return
+            }
             do {
                 // Features, not full-size images, are retained during comparison.
                 // A failed/iCloud-unavailable image is an error, not "no matches".
                 let features = try candidates.map { asset in
                     try autoreleasepool { try self.featurePrint(asset) }
                 }
+                var comparisons = 0
+                var matchedPairs = 0
+                var nearestDistance = Float.infinity
                 let clusters = try SimilarPhotoGrouping.groups(count: candidates.count, limit: limit) { first, second in
+                    comparisons += 1
                     var distance: Float = 0
                     try features[first].computeDistance(&distance, to: features[second])
-                    // Revision 1 is pinned: later Vision revisions use a different
-                    // distance scale. This deliberately conservative cutoff must
-                    // be calibrated with real-device near-duplicate fixtures.
-                    return distance.isFinite && distance <= 5.0
+                    if distance.isFinite { nearestDistance = min(nearestDistance, distance) }
+                    // Revision 1 is pinned because later revisions use a different
+                    // distance scale. Known burst frames always match; ordinary
+                    // photos must pass the calibrated Vision cutoff.
+                    let matched = SimilarPhotoGrouping.isMatch(
+                        distance: distance,
+                        firstBurst: candidates[first].burstIdentifier,
+                        secondBurst: candidates[second].burstIdentifier
+                    )
+                    if matched { matchedPairs += 1 }
+                    return matched
                 }
+                let nearest: Any = nearestDistance.isFinite ? NSNumber(value: nearestDistance) : NSNull()
+                let diagnostics: [String: Any] = [
+                    "assetCount": candidates.count,
+                    "comparisons": comparisons,
+                    "matchedPairs": matchedPairs,
+                    "nearestDistance": nearest,
+                    "threshold": SimilarPhotoGrouping.distanceCutoff
+                ]
                 let work = DispatchGroup()
                 let lock = NSLock()
                 var output: [Int: [String: Any]] = [:]
@@ -189,7 +220,7 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
                     if displayFailed {
                         call.reject("Similar photos were found, but couldn't be loaded. Check your iCloud connection and try again.")
                     } else {
-                        call.resolve(["groups": clusters.indices.compactMap { output[$0] }])
+                        call.resolve(["groups": clusters.indices.compactMap { output[$0] }, "diagnostics": diagnostics])
                     }
                 }
             } catch {

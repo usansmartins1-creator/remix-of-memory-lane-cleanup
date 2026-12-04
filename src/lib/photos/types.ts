@@ -23,6 +23,17 @@ export interface SimilarGroup {
   id: string;
   assets: PhotoAsset[];
 }
+export interface SimilarScanDiagnostics {
+  assetCount: number;
+  comparisons: number;
+  matchedPairs: number;
+  nearestDistance: number | null;
+  threshold: number;
+}
+export interface SimilarScanResult {
+  groups: SimilarGroup[];
+  diagnostics: SimilarScanDiagnostics | null;
+}
 /** Implement this with a Capacitor photo library plugin for native builds. */
 export interface PhotoLibraryProvider {
   readonly name: string;
@@ -30,5 +41,6 @@ export interface PhotoLibraryProvider {
   getOnThisDay(date: Date): Promise<PhotoAsset[]>;
   getScreenshots(limit: number, options?: { excludeIds?: string[]; date?: Date }): Promise<PhotoAsset[]>;
   getSimilarGroups(limit: number, date?: Date): Promise<SimilarGroup[]>;
+  getSimilarScan?(limit: number, date?: Date): Promise<SimilarScanResult>;
   deleteAssets(ids: string[]): Promise<{ deleted: string[]; freedBytes: number }>;
 }

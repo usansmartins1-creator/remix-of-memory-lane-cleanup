@@ -1,6 +1,18 @@
 import XCTest
 
 final class SimilarPhotoGroupingTests: XCTestCase {
+    func testCalibratedDistanceCutoff() {
+        XCTAssertTrue(SimilarPhotoGrouping.isMatch(distance: 10.0, firstBurst: nil, secondBurst: nil))
+        XCTAssertFalse(SimilarPhotoGrouping.isMatch(distance: 10.01, firstBurst: nil, secondBurst: nil))
+        XCTAssertFalse(SimilarPhotoGrouping.isMatch(distance: .nan, firstBurst: nil, secondBurst: nil))
+    }
+
+    func testKnownBurstFramesMatchWithoutMetadataChaining() {
+        XCTAssertTrue(SimilarPhotoGrouping.isMatch(distance: 30, firstBurst: "burst-a", secondBurst: "burst-a"))
+        XCTAssertFalse(SimilarPhotoGrouping.isMatch(distance: 30, firstBurst: "burst-a", secondBurst: "burst-b"))
+        XCTAssertFalse(SimilarPhotoGrouping.isMatch(distance: 30, firstBurst: nil, secondBurst: nil))
+    }
+
     func testSeparateShotsGroupWithoutBurstMetadata() {
         let result = SimilarPhotoGrouping.groups(count: 3, limit: 3) { a, b in
             a == 0 && b == 1

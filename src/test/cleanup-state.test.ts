@@ -59,8 +59,8 @@ describe("extended cleanup rules", () => {
     expect(savingsEstimate([], groups)).toBe(expected);
   });
 
-  it("resolves music to the published asset host for a bundled iPhone origin", () => {
-    expect(musicSource({ protocol: "capacitor:", hostname: "localhost" })).toBe("https://memory-lane-cleanup.lovable.app/__l5e/assets-v1/50435175-2457-4b98-933b-ac424061872d/memories_piano_loop.mp3");
-    expect(musicSource({ protocol: "http:", hostname: "localhost" })).toBe("/__l5e/assets-v1/50435175-2457-4b98-933b-ac424061872d/memories_piano_loop.mp3");
+  it("resolves music to a bundled local clip instead of a remote asset host", () => {
+    expect(musicSource(0)).toBe("/music/memory-01.mp3");
+    expect(musicSource(49)).toBe("/music/memory-50.mp3");
   });
 });

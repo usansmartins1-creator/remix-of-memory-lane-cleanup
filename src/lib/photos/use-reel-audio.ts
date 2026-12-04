@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import music from "@/assets/memories_piano_loop.mp3.asset.json";
+import { musicSource } from "./music";
 
-export function musicSource(location: { protocol: string; hostname: string }): string {
-  // Bundled Capacitor pages have no Lovable asset server on their local origin.
-  const bundled = location.protocol === "capacitor:" || location.protocol === "ionic:" || (location.hostname === "localhost" && location.protocol === "https:");
-  return bundled ? new URL(music.url, "https://memory-lane-cleanup.lovable.app").href : music.url;
-}
+export { musicSource } from "./music";
 
 export function useReelAudio(playing: boolean) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -13,7 +9,7 @@ export function useReelAudio(playing: boolean) {
   const generation = useRef(0);
   const [soundOn, setSoundOn] = useState(false);
   const [audioError, setAudioError] = useState("");
-  const [source, setSource] = useState(music.url);
+  const [source, setSource] = useState(musicSource(0));
   const graph = useRef<{ context: AudioContext; gain: GainNode } | null>(null);
 
   const stop = () => {
@@ -48,13 +44,13 @@ export function useReelAudio(playing: boolean) {
     }).catch((e: unknown) => {
       if (ticket !== generation.current) return;
       setSoundOn(false);
-      setAudioError(e instanceof DOMException && e.name === "NotAllowedError" ? "Sound is paused by your browser. Press the sound button to resume." : "Music couldn't load. Check your connection and try the sound button again.");
+      setAudioError(e instanceof DOMException && e.name === "NotAllowedError" ? "Sound is paused by your browser. Press the sound button to resume." : "Music couldn't load. Update to the latest app build, then try the sound button again.");
     });
   };
 
   useEffect(() => {
     const audio = audioRef.current;
-    setSource(musicSource(window.location));
+    setSource(musicSource());
     // React detaches DOM refs before passive cleanup, so retain the element.
     return () => { stop(); audio?.pause(); void graph.current?.context.close(); graph.current = null; };
   }, []);
@@ -87,5 +83,5 @@ export function useReelAudio(playing: boolean) {
     if (playing) start();
   };
 
-  return { audioRef, soundOn, toggleSound, source, audioError, resumeSoundFromGesture: () => { if (soundOn) start(); }, onAudioError: () => { stop(); setSoundOn(false); setAudioError("Music couldn't load. Check your connection, then try sound again."); } };
+  return { audioRef, soundOn, toggleSound, source, audioError, resumeSoundFromGesture: () => { if (soundOn) start(); }, onAudioError: () => { stop(); setSoundOn(false); setAudioError("Music couldn't load. Update to the latest app build, then try sound again."); } };
 }

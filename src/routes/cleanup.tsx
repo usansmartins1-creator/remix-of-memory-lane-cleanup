@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Heart, Trash2, Flame, HardDrive } from "lucide-react";
-import { getPhotoProvider, type PhotoAsset, type SimilarGroup } from "@/lib/photos/service";
+import { getPhotoProvider, scanSimilarPhotos, type PhotoAsset, type SimilarGroup, type SimilarScanDiagnostics } from "@/lib/photos/service";
 import { canSelectMore, formatBytes, MAX_KEEP_PER_GROUP } from "@/lib/photos/metrics";
 import { useMetrics } from "@/lib/photos/use-metrics";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ export function Cleanup() {
   const [step, setStep] = useState<Step>("screenshots");
   const [shots, setShots] = useState<PhotoAsset[]>([]);
   const [groups, setGroups] = useState<SimilarGroup[]>([]);
+  const [scanDiagnostics, setScanDiagnostics] = useState<SimilarScanDiagnostics | null>(null);
   const [toDelete, setToDelete] = useState<PhotoAsset[]>([]);
   const [result, setResult] = useState<{ count: number; bytes: number } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -46,8 +47,8 @@ export function Cleanup() {
     let active = true;
     const today = new Date();
     setDay(today); setLoading(true); setError("");
-    Promise.all([p.getScreenshots(10, { date: today, excludeIds: keptScreenshotIds() }), p.getSimilarGroups(30, today)])
-      .then(([s, g]) => { if (active) { setShots(s); setGroups(g); setStep(s.length ? "screenshots" : "similar"); } })
+    Promise.all([p.getScreenshots(10, { date: today, excludeIds: keptScreenshotIds() }), scanSimilarPhotos(p, 30, today)])
+      .then(([s, scan]) => { if (active) { setShots(s); setGroups(scan.groups); setScanDiagnostics(scan.diagnostics); setStep(s.length ? "screenshots" : "similar"); } })
       .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Your photos couldn't be loaded."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -92,8 +93,8 @@ export function Cleanup() {
     if (!target || busy.current) return;
     busy.current = true; setLoading(true); setError("");
     try {
-      const found = await getPhotoProvider().getSimilarGroups(30, target);
-      setDay(target); setRemainingDays(dates.slice(1)); setGroups(found);
+      const scan = await scanSimilarPhotos(getPhotoProvider(), 30, target);
+      setDay(target); setRemainingDays(dates.slice(1)); setGroups(scan.groups); setScanDiagnostics(scan.diagnostics);
       setScreenshotsOnly(false); setStep("similar");
     } catch (e: unknown) { setError(e instanceof Error ? e.message : "That day's photos couldn't be loaded."); }
     finally { setLoading(false); busy.current = false; }
@@ -119,7 +120,7 @@ export function Cleanup() {
         <Button onClick={() => moreScreenshots()}>Swipe 50 more screenshots</Button>
         <Button variant="outline" disabled={saving} onClick={() => screenshotsOnly ? finish([]) : setStep("similar")}>{screenshotsOnly ? saving ? "Removing…" : "Finish screenshots" : "Continue to similar photos"}</Button>
       </div>}
-      {!loading && step === "similar" && (groups.length ? <SimilarPicker key={day?.getTime()} groups={groups} saving={saving} onDone={finish} /> : !error && <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 text-center"><h2 className="font-display text-2xl font-bold">No similar photos on this day</h2><p className="text-sm text-muted-foreground">{toDelete.length ? `${toDelete.length} screenshots ready to remove` : "Nothing to clean up on this day."}</p><Button disabled={saving} onClick={() => finish([])}>{saving ? "Removing…" : "Finish this day"}</Button></div>)}
+      {!loading && step === "similar" && (groups.length ? <SimilarPicker key={day?.getTime()} groups={groups} saving={saving} onDone={finish} /> : !error && <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 text-center"><h2 className="font-display text-2xl font-bold">No similar photos on this day</h2><p className="text-sm text-muted-foreground">{toDelete.length ? `${toDelete.length} screenshots ready to remove` : scanDiagnostics ? similarEmptyCopy(scanDiagnostics) : "Nothing to clean up on this day."}</p>{scanDiagnostics && <p className="text-xs text-muted-foreground">Scan: {scanDiagnostics.assetCount} photos · {scanDiagnostics.comparisons} comparisons{scanDiagnostics.nearestDistance === null ? "" : ` · Closest ${scanDiagnostics.nearestDistance.toFixed(1)} (matches at ${scanDiagnostics.threshold.toFixed(1)} or below)`}</p>}<Button disabled={saving} onClick={() => finish([])}>{saving ? "Removing…" : "Finish this day"}</Button></div>)}
       {!loading && step === "similar" && !groups.length && error && <Button disabled={saving} onClick={() => finish([])}>Retry cleanup</Button>}
       {!loading && step === "done" && result && <div className="flex flex-1 flex-col items-center justify-center py-8 text-center animate-in fade-in zoom-in-95">
         <div className="grid h-20 w-20 place-items-center rounded-full bg-accent text-accent-foreground"><Check className="h-10 w-10" /></div>
@@ -137,6 +138,12 @@ export function Cleanup() {
       </div>}
     </main>
   );
+}
+
+function similarEmptyCopy(scan: SimilarScanDiagnostics): string {
+  if (scan.assetCount === 0) return "No accessible ordinary photos were found on this calendar day. Screenshots are excluded.";
+  if (scan.assetCount === 1) return "Only one accessible ordinary photo was found on this calendar day, so there is nothing to compare.";
+  return `${scan.assetCount} accessible photos were checked, but no pair met the visual match cutoff. Photos from other days are not included.`;
 }
 
 function SwipeDeck({ items, onDecide, onEmpty }: { items: PhotoAsset[]; onDecide: (a: PhotoAsset, keep: boolean) => void; onEmpty: () => void }) {

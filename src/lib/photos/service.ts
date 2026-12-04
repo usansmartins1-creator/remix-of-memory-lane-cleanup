@@ -1,7 +1,7 @@
 import { MockPhotoProvider } from "./mock-provider";
 import { Capacitor } from "@capacitor/core";
 import { NativePhotoProvider } from "./native-provider";
-import type { PhotoLibraryProvider } from "./types";
+import type { PhotoLibraryProvider, SimilarScanResult } from "./types";
 
 let provider: PhotoLibraryProvider | null = null;
 
@@ -13,4 +13,10 @@ export function getPhotoProvider(): PhotoLibraryProvider {
   if (!provider) throw new Error("Photo library is unavailable.");
   return provider;
 }
+
+export async function scanSimilarPhotos(p: PhotoLibraryProvider, limit: number, date: Date): Promise<SimilarScanResult> {
+  if (p.getSimilarScan) return p.getSimilarScan(limit, date);
+  return { groups: await p.getSimilarGroups(limit, date), diagnostics: null };
+}
+
 export * from "./types";

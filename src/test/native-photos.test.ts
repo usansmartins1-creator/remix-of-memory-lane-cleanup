@@ -52,6 +52,14 @@ describe("native photo access", () => {
     expect(api.getSimilarGroups).toHaveBeenCalledWith({ limit: 30, date: "2026-11-27" });
   });
 
+  it("preserves native diagnostics when a day has no matching groups", async () => {
+    const api = bridge();
+    const diagnostics = { assetCount: 42, comparisons: 120, matchedPairs: 0, nearestDistance: 12.4, threshold: 10 };
+    vi.mocked(api.getSimilarGroups).mockResolvedValue({ groups: [], diagnostics });
+    const result = await new NativePhotoProvider(api).getSimilarScan(30, new Date(2026, 11, 4));
+    expect(result).toEqual({ groups: [], diagnostics });
+  });
+
   it("requests three visual groups for today and accepts ordinary photos without burst IDs", async () => {
     vi.useFakeTimers();
     try {

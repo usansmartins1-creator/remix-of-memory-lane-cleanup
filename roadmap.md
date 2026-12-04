@@ -23,3 +23,10 @@
 - [x] Add opt-in daily iPhone reminders with honestly dated storage estimates at 9 AM local time.
 - [x] Test cleanup rules and verify browser flows.
 - [ ] Verify native changes on iPhone. Blocked: external Xcode wrapper and device unavailable.
+
+# Native grouping investigation and bundled music
+- [ ] Trace the native scan/grouping path and fix overly restrictive matching without chaining unrelated photos.
+- [ ] Add actionable native scan diagnostics and update device-verification guidance.
+- [ ] Bundle about 50 lightweight, royalty-free local music clips within 5 MB total.
+- [ ] Select and play bundled clips without a network dependency; preserve gesture, pause, mute, and close behavior.
+- [ ] Run focused tests and verify the browser memory/cleanup flows.

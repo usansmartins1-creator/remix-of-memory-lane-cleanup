@@ -39,4 +39,4 @@ use the editor.
 - Keep screenshot decisions as device-local IDs in `cleanup-state.ts` and exclude them inside providers before applying batch limits, so kept photos never reappear just because a batch is full.
 - Day continuations use an explicit queue and a success-screen checkpoint after each day; never start the next scan automatically.
 - Schedule opt-in iOS reminders through the existing native bridge, using dated local scan estimates; iOS background execution cannot guarantee a fresh daily scan and private photos must not be uploaded for reminders.
-- Keep reel audio lifecycle in `use-reel-audio.ts`: unlock sound in the user's click, fade through Web Audio, and stop on pause, completion, or unmount; resolve bundled native asset paths against the published app origin.
+- Keep reel audio lifecycle in `use-reel-audio.ts`: unlock sound in the user's click, fade through Web Audio, and stop on pause, completion, or unmount; serve the bundled clips from local `public/music` paths on every origin so native playback never depends on a remote asset host.

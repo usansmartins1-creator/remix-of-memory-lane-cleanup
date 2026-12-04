@@ -51,7 +51,9 @@ until the plugin is compiled and tested on a device.
   Matching runs on-device; no images or features are uploaded. PhotoKit may
   download iCloud thumbnails when needed. Limited access restricts the scan to
   the user's selected photos.
-- Vision revision 1 is pinned with a conservative distance cutoff of 5.0.
+- Vision revision 1 is pinned with a distance cutoff of 10.0 (raised from the
+  overly conservative 5.0 after missed-match reports). Known frames from the
+  same PhotoKit burst also match even when their visual distance is higher.
   Every pair in a group must match: matching A–B and B–C alone cannot put an
   unrelated A–C pair in one group. Singletons are excluded; the existing bridge
   limit returns at most 30 groups for each day's cleanup. This is similarity,
@@ -59,7 +61,11 @@ until the plugin is compiled and tested on a device.
   confirms deletion. Validate/calibrate the cutoff on representative iPhone
   photos before releasing; it may miss more heavily edited or cropped shots.
 - A missing thumbnail or failed visual comparison reports a retryable error
-  rather than silently substituting sample photos or claiming no matches.
+  rather than silently substituting sample photos or claiming no matches. When
+  no groups are found, the cleanup screen reports accessible photo/comparison
+  counts and the closest distance/cutoff from the native scan. Full Photos
+  access is confirmed for the current investigation; Limited access still
+  restricts candidates on other devices.
   Today's scan processes thumbnails sequentially off the main thread; a large
   day or iCloud downloads may take longer. Only the returned groups are resized
   for the keep grid.
@@ -109,11 +115,13 @@ also removes these choices. Deletion still requires Apple's confirmation.
 Music starts when the user presses the sound control; Web Audio provides the
 fade on iOS, where element volume is not reliably writable. The plugin configures
 the audio session for playback so the silent switch does not silence the reel.
-Bundled `capacitor://localhost` content requests the music from
-`https://memory-lane-cleanup.lovable.app`; publish this app first. If you move to
-another published host, update the origin in `musicSource`. Hosted wrappers use
-their existing origin. Verify sound with the silent switch on/off, mute/unmute,
-pause/resume, reel completion, and close. A network connection is needed for music.
+Fifty 16-second CC0 excerpts are bundled under `public/music` (3.08 MiB of MP3
+data). A deterministic daily clip loads from the app's own `/music/` path on
+both hosted and `capacitor://localhost` builds, so music needs no network and
+must be copied with the wrapper's web assets. Local files do not bypass iOS
+autoplay policy: audible playback still starts from the sound-button gesture.
+Verify sound offline with the silent switch on/off, mute/unmute, pause/resume,
+reel completion, and close.
 
 The home screen offers an opt-in **9 AM local time** reminder. This uses Apple's
 local notifications, not remote/APNs/FCM delivery: no Firebase service account,

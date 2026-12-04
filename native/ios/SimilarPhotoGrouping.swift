@@ -3,6 +3,16 @@ import Foundation
 /// Complete-link grouping: every pair in a group must match. A similar middle
 /// image cannot chain two unrelated images into the same deletion group.
 enum SimilarPhotoGrouping {
+    // Vision revision 1 distances are not normalized. The previous 5.0 cutoff
+    // rejected ordinary near-duplicates; 10.0 is a less conservative starting
+    // point that still requires every pair in a group to match.
+    static let distanceCutoff: Float = 10.0
+
+    static func isMatch(distance: Float, firstBurst: String?, secondBurst: String?) -> Bool {
+        if let firstBurst = firstBurst, firstBurst == secondBurst { return true }
+        return distance.isFinite && distance <= distanceCutoff
+    }
+
     static func groups(count: Int, limit: Int, matches: (Int, Int) throws -> Bool) rethrows -> [[Int]] {
         guard count > 1, limit > 0 else { return [] }
         var clusters: [[Int]] = []
