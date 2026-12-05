@@ -133,17 +133,14 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
         guard limit > 0 else { call.resolve(["groups": []]); return }
         Self.similarityQueue.async {
             let calendar = Calendar.current
-            let start = calendar.startOfDay(for: day)
-            guard let end = calendar.date(byAdding: .day, value: 1, to: start) else {
-                call.reject("Invalid date"); return
-            }
             let options = PHFetchOptions()
             options.includeAllBurstAssets = true
-            options.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate < %@", start as NSDate, end as NSDate)
             options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
             var candidates: [PHAsset] = []
             PHAsset.fetchAssets(with: .image, options: options).enumerateObjects { asset, _, _ in
-                if !asset.mediaSubtypes.contains(.photoScreenshot) { candidates.append(asset) }
+                guard let created = asset.creationDate, !asset.mediaSubtypes.contains(.photoScreenshot),
+                      SimilarPhotoGrouping.onThisDay(created, selected: day, calendar: calendar) else { return }
+                candidates.append(asset)
             }
             // PhotoKit does not support sorting fetches by localIdentifier.
             candidates.sort {
@@ -165,29 +162,37 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
                 return
             }
             do {
-                // Features, not full-size images, are retained during comparison.
-                // A failed/iCloud-unavailable image is an error, not "no matches".
-                let features = try candidates.map { asset in
-                    try autoreleasepool { try self.featurePrint(asset) }
-                }
                 var comparisons = 0
                 var matchedPairs = 0
                 var nearestDistance = Float.infinity
-                let clusters = try SimilarPhotoGrouping.groups(count: candidates.count, limit: limit) { first, second in
-                    comparisons += 1
-                    var distance: Float = 0
-                    try features[first].computeDistance(&distance, to: features[second])
-                    if distance.isFinite { nearestDistance = min(nearestDistance, distance) }
-                    // Revision 1 is pinned because later revisions use a different
-                    // distance scale. Known burst frames always match; ordinary
-                    // photos must pass the calibrated Vision cutoff.
-                    let matched = SimilarPhotoGrouping.isMatch(
-                        distance: distance,
-                        firstBurst: candidates[first].burstIdentifier,
-                        secondBurst: candidates[second].burstIdentifier
-                    )
-                    if matched { matchedPairs += 1 }
-                    return matched
+                var clusters: [[PHAsset]] = []
+                let buckets = SimilarPhotoGrouping.dayBuckets(
+                    dates: candidates.map { $0.creationDate ?? .distantPast }, calendar: calendar
+                )
+                for bucket in buckets where bucket.count > 1 {
+                    // Release this day's features before scanning another year.
+                    // No feature-print comparison can cross an exact date boundary.
+                    let dailyGroups: [[PHAsset]] = try autoreleasepool {
+                        let assets = bucket.map { candidates[$0] }
+                        let features = try assets.map { asset in
+                            try autoreleasepool { try self.featurePrint(asset) }
+                        }
+                        let indices = try SimilarPhotoGrouping.groups(count: assets.count, limit: limit) { first, second in
+                            comparisons += 1
+                            var distance: Float = 0
+                            try features[first].computeDistance(&distance, to: features[second])
+                            if distance.isFinite { nearestDistance = min(nearestDistance, distance) }
+                            let matched = SimilarPhotoGrouping.isMatch(
+                                distance: distance,
+                                firstBurst: assets[first].burstIdentifier,
+                                secondBurst: assets[second].burstIdentifier
+                            )
+                            if matched { matchedPairs += 1 }
+                            return matched
+                        }
+                        return indices.map { group in group.map { assets[$0] } }
+                    }
+                    clusters.append(contentsOf: dailyGroups)
                 }
                 let nearest: Any = nearestDistance.isFinite ? NSNumber(value: nearestDistance) : NSNull()
                 let diagnostics: [String: Any] = [
@@ -201,8 +206,7 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
                 let lock = NSLock()
                 var output: [Int: [String: Any]] = [:]
                 var displayFailed = false
-                for (index, cluster) in clusters.enumerated() {
-                    let assets = cluster.map { candidates[$0] }
+                for (index, assets) in clusters.enumerated() {
                     guard let first = assets.first else { continue }
                     work.enter()
                     self.serialize(assets) { rows in

@@ -1,6 +1,36 @@
 import XCTest
 
 final class SimilarPhotoGroupingTests: XCTestCase {
+    func testDecember5AcrossYearsExcludesOtherDatesAndFutureYears() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 7200) ?? .current
+        guard let selected = calendar.date(from: DateComponents(year: 2026, month: 12, day: 5)) else {
+            XCTFail("Invalid test date"); return
+        }
+        for (year, month, day, expected) in [(2024, 12, 5, true), (2023, 12, 5, true), (2026, 12, 5, true), (2027, 12, 5, false), (2024, 12, 4, false), (2024, 11, 5, false)] {
+            guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day)) else {
+                XCTFail("Invalid test date"); return
+            }
+            XCTAssertEqual(SimilarPhotoGrouping.onThisDay(date, selected: selected, calendar: calendar), expected)
+        }
+    }
+
+    func testFivePhotosPerDecember5StayInSeparateYearBuckets() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 7200) ?? .current
+        let dates = [2024, 2023].flatMap { year in
+            (0..<5).compactMap { minute in calendar.date(from: DateComponents(year: year, month: 12, day: 5, hour: 0, minute: minute)) }
+        }
+        XCTAssertEqual(dates.count, 10)
+        let buckets = SimilarPhotoGrouping.dayBuckets(dates: dates, calendar: calendar)
+        XCTAssertEqual(buckets, [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]])
+        let groups = buckets.flatMap { bucket in
+            SimilarPhotoGrouping.groups(count: bucket.count, limit: 30) { _, _ in true }
+                .map { indices in indices.map { bucket[$0] } }
+        }
+        XCTAssertEqual(groups, [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]])
+    }
+
     func testCalibratedDistanceCutoff() {
         XCTAssertTrue(SimilarPhotoGrouping.isMatch(distance: 10.0, firstBurst: nil, secondBurst: nil))
         XCTAssertFalse(SimilarPhotoGrouping.isMatch(distance: 10.01, firstBurst: nil, secondBurst: nil))

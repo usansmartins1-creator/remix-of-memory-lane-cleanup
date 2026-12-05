@@ -27,6 +27,36 @@ export function nextDays(day: Date, direction: 1 | -1): Date[] {
 
 export function sameDay(a: Date, b: Date) { return dayKey(a) === dayKey(b); }
 
+/** Match the selected month/day in the selected year and all earlier years. */
+export function onThisDay(created: Date, selected: Date) {
+  return created.getMonth() === selected.getMonth() && created.getDate() === selected.getDate()
+    && created.getFullYear() <= selected.getFullYear();
+}
+
+export interface SimilarDay { date: Date; groups: SimilarGroup[] }
+
+/** Keep each actual local date in its own checkpoint, even for custom providers. */
+export function similarDays(groups: SimilarGroup[]): SimilarDay[] {
+  const days = new Map<string, SimilarDay>();
+  for (const group of groups) {
+    const assetsByDay = new Map<string, PhotoAsset[]>();
+    for (const asset of group.assets) {
+      const date = new Date(asset.takenAt);
+      if (!Number.isFinite(date.getTime())) continue;
+      const key = dayKey(date);
+      assetsByDay.set(key, [...(assetsByDay.get(key) ?? []), asset]);
+    }
+    for (const [key, assets] of assetsByDay) {
+      const first = assets[0];
+      if (assets.length < 2 || !first) continue;
+      const day = days.get(key) ?? { date: new Date(first.takenAt), groups: [] };
+      day.groups.push({ id: `${group.id}-${key}`, assets });
+      days.set(key, day);
+    }
+  }
+  return [...days.values()].sort((a, b) => b.date.getTime() - a.date.getTime());
+}
+
 export function savingsEstimate(shots: PhotoAsset[], groups: SimilarGroup[]): number {
   const sizes = new Map(shots.map((a) => [a.id, a.sizeBytes]));
   for (const group of groups) {

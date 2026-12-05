@@ -45,9 +45,14 @@ until the plugin is compiled and tested on a device.
 - On This Day uses the device's local date and previous years.
 - Screenshots use PhotoKit's screenshot subtype, not filename guesses.
 - Similar groups use **Apple Vision visual feature prints** for all accessible
-  non-screenshot photos taken on the selected day (the device's local calendar date), including
-  ordinary separate shots and bursts. The initial daily task uses today; success
-  offers five days before or ahead, requiring Continue after every completed day.
+  non-screenshot photos matching the selected **month and day across all years up to
+  the selected year**, including ordinary separate shots and bursts. For example,
+  selecting December 5 scans Dec 5, 2026, Dec 5, 2025, Dec 5, 2024, etc. Each exact
+  local date is isolated before comparisons: 2024 photos never match 2023 photos.
+  The initial task uses today's month/day. Cleanup starts with the newest matching
+  day and requires **Continue to next year** after each completed day's success screen.
+  After all matching years, success offers five days before or ahead of the selected
+  calendar-date anchor, requiring Continue after every completed day/year.
   Matching runs on-device; no images or features are uploaded. PhotoKit may
   download iCloud thumbnails when needed. Limited access restricts the scan to
   the user's selected photos.
@@ -66,7 +71,10 @@ until the plugin is compiled and tested on a device.
   counts and the closest distance/cutoff from the native scan. Full Photos
   access is confirmed for the current investigation; Limited access still
   restricts candidates on other devices.
-  Today's scan processes thumbnails sequentially off the main thread; a large
+  The diagnostic counts cover all matching years; singleton days contribute photos
+  but no comparisons. Years with fewer than two photos are not sent to Vision.
+  Each year's features are released before processing the next year.
+  The scan processes thumbnails sequentially off the main thread; a large
   day or iCloud downloads may take longer. Only the returned groups are resized
   for the keep grid.
 - Images are resized for display; original photo-resource bytes are counted
@@ -101,6 +109,13 @@ images, finish cleanup, cancel Apple's prompt first, then confirm a deletion
 and verify the result/metrics. Device compilation and these checks must run in
 the external wrapper; they cannot be verified in the browser preview.
 
+For multi-year cleanup, update **both** `RewindPhotosPlugin.swift` and
+`SimilarPhotoGrouping.swift`, rebuild, and reinstall. Confirm five near-identical
+photos dated Dec 5, 2024 form their own group, five dated Dec 5, 2023 form another,
+and Dec 4/6 photos are excluded. Verify the date on each group and that finishing
+2024 pauses on success before continuing to 2023. Publishing web changes alone
+cannot replace the older native plugin's today-only fetch.
+
 ## Screenshot decisions, music, and daily reminders
 
 Replace `RewindPhotosPlugin.swift` with the latest version, sync, rebuild, and
@@ -133,7 +148,8 @@ settings can defer delivery.
 
 The amount is a conservative **latest-scan estimate**, not a promised fresh scan
 while the app is closed: iOS does not guarantee background PhotoKit/Vision scans.
-It uses up to 100 unkept screenshots from today and up to 30 similar groups,
+It uses up to 100 unkept screenshots from today and up to 30 similar groups per
+matching historical day,
 estimating deletion after keeping the three largest images in each group.
 The notification names the scan date. Opening/returning to home and completing
 cleanup refresh the estimate; it can become stale while the app remains closed.

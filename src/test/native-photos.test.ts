@@ -60,6 +60,20 @@ describe("native photo access", () => {
     expect(result).toEqual({ groups: [], diagnostics });
   });
 
+  it("preserves separate Dec 5 2024 and Dec 5 2023 native groups", async () => {
+    const api = bridge();
+    const groups = [2024, 2023].map((year) => ({
+      id: `similar-${year}`,
+      assets: Array.from({ length: 5 }, (_, i) => ({
+        id: `${year}-${i}`, uri: "data:image/jpeg;base64,sample", kind: "photo" as const,
+        takenAt: new Date(year, 11, 5, 12, i).toISOString(), sizeBytes: 2048, width: 600, height: 600,
+      })),
+    }));
+    vi.mocked(api.getSimilarGroups).mockResolvedValue({ groups });
+    expect(await new NativePhotoProvider(api).getSimilarGroups(30, new Date(2026, 11, 5))).toEqual(groups);
+    expect(api.getSimilarGroups).toHaveBeenCalledWith({ date: "2026-12-05", limit: 30 });
+  });
+
   it("requests three visual groups for today and accepts ordinary photos without burst IDs", async () => {
     vi.useFakeTimers();
     try {

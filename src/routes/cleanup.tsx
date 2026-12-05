@@ -5,7 +5,7 @@ import { getPhotoProvider, scanSimilarPhotos, type PhotoAsset, type SimilarGroup
 import { canSelectMore, formatBytes, MAX_KEEP_PER_GROUP } from "@/lib/photos/metrics";
 import { useMetrics } from "@/lib/photos/use-metrics";
 import { Button } from "@/components/ui/button";
-import { EXTRA_SCREENSHOTS, keptScreenshotIds, nextDays, rememberScreenshot } from "@/lib/photos/cleanup-state";
+import { EXTRA_SCREENSHOTS, keptScreenshotIds, nextDays, rememberScreenshot, similarDays, type SimilarDay } from "@/lib/photos/cleanup-state";
 import { refreshDailyReminder } from "@/lib/photos/reminders";
 
 export const Route = createFileRoute("/cleanup")({
@@ -36,6 +36,7 @@ export function Cleanup() {
   const [attempt, setAttempt] = useState(0);
   const [day, setDay] = useState<Date | null>(null);
   const [remainingDays, setRemainingDays] = useState<Date[]>([]);
+  const [remainingYears, setRemainingYears] = useState<SimilarDay[]>([]);
   const [screenshotsOnly, setScreenshotsOnly] = useState(false);
   const [batch, setBatch] = useState(0);
   const [emptyBatch, setEmptyBatch] = useState(false);
@@ -48,7 +49,11 @@ export function Cleanup() {
     const today = new Date();
     setDay(today); setLoading(true); setError("");
     Promise.all([p.getScreenshots(10, { date: today, excludeIds: keptScreenshotIds() }), scanSimilarPhotos(p, 30, today)])
-      .then(([s, scan]) => { if (active) { setShots(s); setGroups(scan.groups); setScanDiagnostics(scan.diagnostics); setStep(s.length ? "screenshots" : "similar"); } })
+      .then(([s, scan]) => { if (active) {
+        const days = similarDays(scan.groups);
+        setShots(s); setGroups(days[0]?.groups ?? []); setRemainingYears(days.slice(1));
+        setScanDiagnostics(scan.diagnostics); setStep(s.length ? "screenshots" : "similar");
+      } })
       .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Your photos couldn't be loaded."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -94,12 +99,22 @@ export function Cleanup() {
     busy.current = true; setLoading(true); setError("");
     try {
       const scan = await scanSimilarPhotos(getPhotoProvider(), 30, target);
-      setDay(target); setRemainingDays(dates.slice(1)); setGroups(scan.groups); setScanDiagnostics(scan.diagnostics);
+      const years = similarDays(scan.groups);
+      setDay(target); setRemainingDays(dates.slice(1)); setGroups(years[0]?.groups ?? []);
+      setRemainingYears(years.slice(1)); setScanDiagnostics(scan.diagnostics);
       setScreenshotsOnly(false); setStep("similar");
     } catch (e: unknown) { setError(e instanceof Error ? e.message : "That day's photos couldn't be loaded."); }
     finally { setLoading(false); busy.current = false; }
   };
-  const dateLabel = day?.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) ?? "Today";
+  const continueYear = () => {
+    const next = remainingYears[0];
+    if (!next || busy.current) return;
+    setGroups(next.groups); setRemainingYears((years) => years.slice(1));
+    setResult(null); setScreenshotsOnly(false); setStep("similar");
+  };
+  const groupDate = groups[0]?.assets[0]?.takenAt;
+  const displayedDay = groupDate && (step === "similar" || (step === "done" && !screenshotsOnly)) ? new Date(groupDate) : day;
+  const dateLabel = displayedDay?.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) ?? "Today";
 
   return (
     <main className="safe-page mx-auto flex min-h-screen max-w-md flex-col px-5">
@@ -120,7 +135,7 @@ export function Cleanup() {
         <Button onClick={() => moreScreenshots()}>Swipe 50 more screenshots</Button>
         <Button variant="outline" disabled={saving} onClick={() => screenshotsOnly ? finish([]) : setStep("similar")}>{screenshotsOnly ? saving ? "Removing…" : "Finish screenshots" : "Continue to similar photos"}</Button>
       </div>}
-      {!loading && step === "similar" && (groups.length ? <SimilarPicker key={day?.getTime()} groups={groups} saving={saving} onDone={finish} /> : !error && <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 text-center"><h2 className="font-display text-2xl font-bold">No similar photos on this day</h2><p className="text-sm text-muted-foreground">{toDelete.length ? `${toDelete.length} screenshots ready to remove` : scanDiagnostics ? similarEmptyCopy(scanDiagnostics) : "Nothing to clean up on this day."}</p>{scanDiagnostics && <p className="text-xs text-muted-foreground">Scan: {scanDiagnostics.assetCount} photos · {scanDiagnostics.comparisons} comparisons{scanDiagnostics.nearestDistance === null ? "" : ` · Closest ${scanDiagnostics.nearestDistance.toFixed(1)} (matches at ${scanDiagnostics.threshold.toFixed(1)} or below)`}</p>}<Button disabled={saving} onClick={() => finish([])}>{saving ? "Removing…" : "Finish this day"}</Button></div>)}
+      {!loading && step === "similar" && (groups.length ? <SimilarPicker key={groups[0]?.id} groups={groups} saving={saving} onDone={finish} /> : !error && <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 text-center"><h2 className="font-display text-2xl font-bold">No similar photos on this day</h2><p className="text-sm text-muted-foreground">{toDelete.length ? `${toDelete.length} screenshots ready to remove` : scanDiagnostics ? similarEmptyCopy(scanDiagnostics) : "Nothing to clean up on this date across the years."}</p>{scanDiagnostics && <p className="text-xs text-muted-foreground">Across years · Scan: {scanDiagnostics.assetCount} photos · {scanDiagnostics.comparisons} comparisons{scanDiagnostics.nearestDistance === null ? "" : ` · Closest ${scanDiagnostics.nearestDistance.toFixed(1)} (matches at ${scanDiagnostics.threshold.toFixed(1)} or below)`}</p>}<Button disabled={saving} onClick={() => finish([])}>{saving ? "Removing…" : "Finish this day"}</Button></div>)}
       {!loading && step === "similar" && !groups.length && error && <Button disabled={saving} onClick={() => finish([])}>Retry cleanup</Button>}
       {!loading && step === "done" && result && <div className="flex flex-1 flex-col items-center justify-center py-8 text-center animate-in fade-in zoom-in-95">
         <div className="grid h-20 w-20 place-items-center rounded-full bg-accent text-accent-foreground"><Check className="h-10 w-10" /></div>
@@ -131,7 +146,7 @@ export function Cleanup() {
           <div className="rounded-2xl bg-card p-4"><HardDrive className="mx-auto h-5 w-5 text-primary" /><p className="mt-1 font-display text-2xl font-bold">{formatBytes(metrics.freedBytes)}</p><p className="text-xs text-muted-foreground">removed all-time</p></div>
         </div>
         <div className="mt-7 flex w-full flex-col gap-3">
-          {remainingDays.length > 0 ? <><p className="text-sm text-muted-foreground">{remainingDays.length} days left · Next: {remainingDays[0]?.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p><Button onClick={() => startDay(remainingDays)}>Continue to next day</Button></> : day && <><Button onClick={() => startDay(nextDays(day, -1))}>Clean 5 days before</Button><Button variant="outline" onClick={() => startDay(nextDays(day, 1))}>Clean 5 days ahead</Button></>}
+          {remainingYears.length > 0 ? <><p className="text-sm text-muted-foreground">Next: {remainingYears[0]?.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</p><Button onClick={continueYear}>Continue to next year</Button></> : remainingDays.length > 0 ? <><p className="text-sm text-muted-foreground">{remainingDays.length} days left · Next: {remainingDays[0]?.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p><Button onClick={() => startDay(remainingDays)}>Continue to next day</Button></> : day && <><Button onClick={() => startDay(nextDays(day, -1))}>Clean 5 days before</Button><Button variant="outline" onClick={() => startDay(nextDays(day, 1))}>Clean 5 days ahead</Button></>}
           <Button variant="outline" onClick={() => moreScreenshots(true)}>Swipe 50 more screenshots</Button>
         </div>
         <Link to="/" className="mt-7 text-sm font-semibold text-primary">Back home</Link>
@@ -141,9 +156,9 @@ export function Cleanup() {
 }
 
 function similarEmptyCopy(scan: SimilarScanDiagnostics): string {
-  if (scan.assetCount === 0) return "No accessible ordinary photos were found on this calendar day. Screenshots are excluded.";
-  if (scan.assetCount === 1) return "Only one accessible ordinary photo was found on this calendar day, so there is nothing to compare.";
-  return `${scan.assetCount} accessible photos were checked, but no pair met the visual match cutoff. Photos from other days are not included.`;
+  if (scan.assetCount === 0) return "No accessible ordinary photos were found on this month and day across the years. Screenshots are excluded.";
+  if (scan.comparisons === 0) return `${scan.assetCount} accessible photos were found across the years, but no individual day had two photos to compare.`;
+  return `${scan.assetCount} accessible photos were checked within their individual dates, but no pair met the visual match cutoff.`;
 }
 
 function SwipeDeck({ items, onDecide, onEmpty }: { items: PhotoAsset[]; onDecide: (a: PhotoAsset, keep: boolean) => void; onEmpty: () => void }) {
@@ -218,6 +233,7 @@ function SimilarPicker({ groups, onDone, saving }: { groups: SimilarGroup[]; onD
 
   return (
     <div className="flex flex-1 flex-col">
+      <p className="mb-1 text-sm font-semibold text-primary">{group.assets[0] && new Date(group.assets[0].takenAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</p>
       <p className="mb-1 text-sm text-muted-foreground">Group {g + 1} of {groups.length} · {group.assets.length} shots{loc ? ` · ${loc}` : ""}</p>
       <p className="mb-4 text-sm">Pick up to {MAX_KEEP_PER_GROUP} images to keep <span className="text-primary">({sel.size}/{MAX_KEEP_PER_GROUP})</span></p>
       <div className="grid grid-cols-3 gap-2">

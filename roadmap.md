@@ -31,3 +31,9 @@
 - [x] Select and play bundled clips without a network dependency; preserve gesture, pause, mute, and close behavior.
 - [x] Run focused tests and verify the browser memory/cleanup flows.
 - [ ] Compile the updated plugin and verify real-photo grouping and offline music on iPhone. Blocked: external Xcode wrapper and device unavailable.
+
+# Multi-year On This Day cleanup
+- [ ] Scan matching month/day across years, clustering only within each exact local date.
+- [ ] Show dated groups and pause at each year's completed day; preserve five-day continuations.
+- [ ] Test date isolation, provider bridge, and cleanup checkpoints; verify browser flow.
+- [ ] Compile and verify multi-year matching on iPhone. Blocked: external Xcode wrapper and device unavailable.

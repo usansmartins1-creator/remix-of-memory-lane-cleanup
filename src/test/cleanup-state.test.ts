@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { EXTRA_SCREENSHOTS, keptScreenshotIds, nextDays, rememberScreenshot, savingsEstimate } from "@/lib/photos/cleanup-state";
+import { EXTRA_SCREENSHOTS, keptScreenshotIds, nextDays, rememberScreenshot, savingsEstimate, onThisDay, similarDays } from "@/lib/photos/cleanup-state";
 import { MockPhotoProvider } from "@/lib/photos/mock-provider";
 import { dayKey } from "@/lib/photos/metrics";
 import { musicSource } from "@/lib/photos/use-reel-audio";
@@ -41,12 +41,47 @@ describe("extended cleanup rules", () => {
     expect(nextDays(new Date(2026, 11, 29), 1).map(dayKey)).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"]);
   });
 
-  it("limits similar groups to the requested calendar day", async () => {
+  it("limits similar groups to the requested month/day across years", async () => {
     const p = new MockPhotoProvider(new Date(2026, 11, 2));
     const groups = await p.getSimilarGroups(30, new Date(2026, 11, 1));
     expect(groups).toHaveLength(3);
     expect(groups.flatMap((g) => g.assets).every((a) => dayKey(new Date(a.takenAt)) === "2026-12-01")).toBe(true);
     expect(await p.getSimilarGroups(30, new Date(2026, 11, 3))).toEqual([]);
+  });
+
+  it("groups five Dec 5 2024 photos and five Dec 5 2023 photos separately", async () => {
+    const p = new MockPhotoProvider(new Date(2026, 11, 5));
+    const days = similarDays(await p.getSimilarGroups(30, new Date(2026, 11, 5)));
+    expect(days.map((day) => dayKey(day.date))).toEqual(["2026-12-05", "2024-12-05", "2023-12-05"]);
+    for (const date of ["2024-12-05", "2023-12-05"]) {
+      const day = days.find((item) => dayKey(item.date) === date);
+      expect(day?.groups).toHaveLength(1);
+      expect(day?.groups[0]?.assets).toHaveLength(5);
+      expect(day?.groups[0]?.assets.map((asset) => dayKey(new Date(asset.takenAt)))).toEqual(Array(5).fill(date));
+    }
+  });
+
+  it("excludes other dates and future years but includes the selected year", () => {
+    const selected = new Date(2026, 11, 5);
+    expect(onThisDay(new Date(2024, 11, 5, 23, 59), selected)).toBe(true);
+    expect(onThisDay(new Date(2023, 11, 5), selected)).toBe(true);
+    expect(onThisDay(new Date(2026, 11, 5), selected)).toBe(true);
+    expect(onThisDay(new Date(2027, 11, 5), selected)).toBe(false);
+    expect(onThisDay(new Date(2024, 11, 4), selected)).toBe(false);
+    expect(onThisDay(new Date(2024, 10, 5), selected)).toBe(false);
+  });
+
+  it("applies the group limit separately to each year's day", async () => {
+    const p = new MockPhotoProvider(new Date(2026, 11, 5));
+    const groups = await p.getSimilarGroups(1, new Date(2026, 11, 5));
+    expect(groups).toHaveLength(3);
+    expect(groups.map((group) => dayKey(new Date(group.assets[0]?.takenAt ?? "")))).toEqual(["2026-12-05", "2024-12-05", "2023-12-05"]);
+    expect(await p.getSimilarGroups(0, new Date(2026, 11, 5))).toEqual([]);
+  });
+
+  it("does not turn February 29 into March 1 in non-leap years", () => {
+    expect(onThisDay(new Date(2024, 1, 29), new Date(2028, 1, 29))).toBe(true);
+    expect(onThisDay(new Date(2023, 2, 1), new Date(2028, 1, 29))).toBe(false);
   });
 
   it("estimates only removable images after keeping three per group", async () => {
@@ -55,7 +90,8 @@ describe("extended cleanup rules", () => {
     const groups = await p.getSimilarGroups(1, today);
     const assets = groups[0]?.assets ?? [];
     expect(assets).toHaveLength(5);
-    const expected = [...assets].sort((a, b) => a.sizeBytes - b.sizeBytes).slice(0, 2).reduce((sum, a) => sum + a.sizeBytes, 0);
+    const expected = groups.reduce((total, group) => total + [...group.assets]
+      .sort((a, b) => a.sizeBytes - b.sizeBytes).slice(0, 2).reduce((sum, a) => sum + a.sizeBytes, 0), 0);
     expect(savingsEstimate([], groups)).toBe(expected);
   });
 

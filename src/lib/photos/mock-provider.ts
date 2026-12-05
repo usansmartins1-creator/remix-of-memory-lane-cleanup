@@ -1,5 +1,5 @@
 import type { PhotoAsset, PhotoLibraryProvider, SimilarGroup } from "./types";
-import { sameDay } from "./cleanup-state";
+import { onThisDay, sameDay, similarDays } from "./cleanup-state";
 
 const CAMERAS = ["iPhone 15 Pro", "Pixel 8", "Fujifilm X-T4", "Sony A7 III", "iPhone 12"];
 const PLACES = ["Lisbon, PT", "Brooklyn, NY", "Kyoto, JP", "Big Sur, CA", "Reykjavík, IS", "Mexico City, MX", "Amalfi, IT"];
@@ -52,6 +52,19 @@ export function buildMockLibrary(today = new Date()): PhotoAsset[] {
     }
   }
   }
+  // Matching-date groups in previous years demonstrate isolated flashback cleanup.
+  for (const year of [thisYear - 2, thisYear - 3]) {
+    for (let k = 0; k < 5; k++) {
+      const d = new Date(year, today.getMonth(), today.getDate(), 12, 5, k);
+      if (d.getMonth() !== today.getMonth() || d.getDate() !== today.getDate()) continue;
+      out.push({
+        id: `past-burst-${year}-${k}`, burstId: `past-burst-${year}`,
+        uri: `${pic(`burst${year}`, 600, 600)}?v=${k}`, kind: "photo", takenAt: d.toISOString(),
+        sizeBytes: Math.round((2.5 + r() * 2) * MB), width: 600, height: 600,
+        exif: { camera: "iPhone 15 Pro", location: PLACES[0] ?? "" },
+      });
+    }
+  }
   return out;
 }
 
@@ -72,8 +85,9 @@ export class MockPhotoProvider implements PhotoLibraryProvider {
   }
   async getSimilarGroups(limit: number, date = new Date()): Promise<SimilarGroup[]> {
     const map = new Map<string, PhotoAsset[]>();
-    for (const a of this.assets) if (a.burstId && sameDay(new Date(a.takenAt), date)) map.set(a.burstId, [...(map.get(a.burstId) ?? []), a]);
-    return [...map].filter(([, assets]) => assets.length > 1).slice(0, limit).map(([id, assets]) => ({ id, assets }));
+    for (const a of this.assets) if (a.kind === "photo" && a.burstId && onThisDay(new Date(a.takenAt), date)) map.set(a.burstId, [...(map.get(a.burstId) ?? []), a]);
+    const groups = [...map].map(([id, assets]) => ({ id, assets }));
+    return similarDays(groups).flatMap((day) => day.groups.slice(0, Math.max(0, limit)));
   }
   async deleteAssets(ids: string[]) {
     const set = new Set(ids);

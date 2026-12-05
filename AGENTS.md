@@ -32,12 +32,13 @@ use the editor.
 ## Project rules
 - Photo access goes through `PhotoLibraryProvider`; call `getPhotoProvider` only from effects/handlers so Capacitor detection selects `NativePhotoProvider` via `setPhotoProvider` without SSR side effects. Browser previews use mocks; native failures never fall back to samples.
 - The native iOS shell compiles and registers the PhotoKit `RewindPhotos` plugin from `native/ios`; its bridge contract lives in `native-provider.ts` so all screens use the same permission and deletion semantics.
-- Native similar-photo scans use on-device Vision revision-1 feature prints for the requested local day's non-screenshot assets and complete-link grouping in `SimilarPhotoGrouping.swift`; pin the revision and calibrate its cutoff on device to avoid chaining unrelated shots or uploading private photos.
+- Native similar-photo scans match the selected local month/day across years up to the selected year, partition into exact-date buckets before Vision revision-1 complete-link comparisons, and apply the group limit per bucket; this prevents cross-year matches and later years being hidden by today's limit.
 - Return native scan diagnostics through the provider's optional scan method; retain the groups-only fallback for custom providers so empty results can be investigated without breaking existing integrations.
 - Use shared safe-area classes and `viewport-fit=cover` for page spacing and reel controls so native status bars and home indicators do not cover content.
 - Cleanup metrics (streak, freed bytes, count) live in `src/lib/photos/metrics.ts` as pure functions persisted to localStorage — testable and works offline.
 - Use separate semantic photo-overlay foreground and selection-success tokens in the global stylesheet — photo captions stay legible independently of the page theme.
 - Keep screenshot decisions as device-local IDs in `cleanup-state.ts` and exclude them inside providers before applying batch limits, so kept photos never reappear just because a batch is full.
 - Day continuations use an explicit queue and a success-screen checkpoint after each day; never start the next scan automatically.
+- Partition similar results into dated checkpoints with `similarDays` and retain a separate calendar-date anchor for five-day continuations; this prevents automatic cross-year cleanup and shifts into the wrong year.
 - Schedule opt-in iOS reminders through the existing native bridge, using dated local scan estimates; iOS background execution cannot guarantee a fresh daily scan and private photos must not be uploaded for reminders.
 - Keep reel audio lifecycle in `use-reel-audio.ts`: unlock sound in the user's click, fade through Web Audio, and stop on pause, completion, or unmount; serve the bundled clips from local `public/music` paths on every origin so native playback never depends on a remote asset host.

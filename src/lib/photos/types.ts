@@ -40,6 +40,7 @@ export interface PhotoLibraryProvider {
   requestPermission(): Promise<boolean>;
   getOnThisDay(date: Date): Promise<PhotoAsset[]>;
   getScreenshots(limit: number, options?: { excludeIds?: string[]; date?: Date }): Promise<PhotoAsset[]>;
+  /** Matching month/day across years up to date's year; limit applies per exact day. Never mix years in a group. */
   getSimilarGroups(limit: number, date?: Date): Promise<SimilarGroup[]>;
   getSimilarScan?(limit: number, date?: Date): Promise<SimilarScanResult>;
   deleteAssets(ids: string[]): Promise<{ deleted: string[]; freedBytes: number }>;
