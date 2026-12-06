@@ -33,7 +33,7 @@
 - [ ] Compile the updated plugin and verify real-photo grouping and offline music on iPhone. Blocked: external Xcode wrapper and device unavailable.
 
 # Multi-year On This Day cleanup
-- [ ] Scan matching month/day across years, clustering only within each exact local date.
-- [ ] Show dated groups and pause at each year's completed day; preserve five-day continuations.
-- [ ] Test date isolation, provider bridge, and cleanup checkpoints; verify browser flow.
+- [x] Scan matching month/day across years, clustering only within each exact local date.
+- [x] Show dated groups and pause at each year's completed day; preserve five-day continuations.
+- [x] Test date isolation, provider bridge, and cleanup checkpoints; verify browser flow (41 tests passed).
 - [ ] Compile and verify multi-year matching on iPhone. Blocked: external Xcode wrapper and device unavailable.
