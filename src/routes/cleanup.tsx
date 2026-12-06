@@ -2,11 +2,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Heart, Trash2, Flame, HardDrive } from "lucide-react";
 import { getPhotoProvider, scanSimilarPhotos, type PhotoAsset, type SimilarGroup, type SimilarScanDiagnostics } from "@/lib/photos/service";
-import { canSelectMore, formatBytes, MAX_KEEP_PER_GROUP } from "@/lib/photos/metrics";
+import { formatBytes } from "@/lib/photos/metrics";
 import { useMetrics } from "@/lib/photos/use-metrics";
 import { Button } from "@/components/ui/button";
-import { EXTRA_SCREENSHOTS, keptScreenshotIds, nextDays, rememberScreenshot, similarDays, type SimilarDay } from "@/lib/photos/cleanup-state";
+import { EXTRA_SCREENSHOTS, keptScreenshotIds, nextDays, rememberScreenshot, similarDays } from "@/lib/photos/cleanup-state";
 import { refreshDailyReminder } from "@/lib/photos/reminders";
+import { SimilarPicker } from "@/components/similar-picker";
 
 export const Route = createFileRoute("/cleanup")({
   head: () => ({ meta: [
@@ -36,7 +37,6 @@ export function Cleanup() {
   const [attempt, setAttempt] = useState(0);
   const [day, setDay] = useState<Date | null>(null);
   const [remainingDays, setRemainingDays] = useState<Date[]>([]);
-  const [remainingYears, setRemainingYears] = useState<SimilarDay[]>([]);
   const [screenshotsOnly, setScreenshotsOnly] = useState(false);
   const [batch, setBatch] = useState(0);
   const [emptyBatch, setEmptyBatch] = useState(false);
@@ -51,7 +51,7 @@ export function Cleanup() {
     Promise.all([p.getScreenshots(10, { date: today, excludeIds: keptScreenshotIds() }), scanSimilarPhotos(p, 30, today)])
       .then(([s, scan]) => { if (active) {
         const days = similarDays(scan.groups);
-        setShots(s); setGroups(days[0]?.groups ?? []); setRemainingYears(days.slice(1));
+        setShots(s); setGroups(days.flatMap((entry) => entry.groups));
         setScanDiagnostics(scan.diagnostics); setStep(s.length ? "screenshots" : "similar");
       } })
       .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Your photos couldn't be loaded."); })
@@ -100,21 +100,14 @@ export function Cleanup() {
     try {
       const scan = await scanSimilarPhotos(getPhotoProvider(), 30, target);
       const years = similarDays(scan.groups);
-      setDay(target); setRemainingDays(dates.slice(1)); setGroups(years[0]?.groups ?? []);
-      setRemainingYears(years.slice(1)); setScanDiagnostics(scan.diagnostics);
+      setDay(target); setRemainingDays(dates.slice(1)); setGroups(years.flatMap((entry) => entry.groups));
+      setScanDiagnostics(scan.diagnostics);
       setScreenshotsOnly(false); setStep("similar");
     } catch (e: unknown) { setError(e instanceof Error ? e.message : "That day's photos couldn't be loaded."); }
     finally { setLoading(false); busy.current = false; }
   };
-  const continueYear = () => {
-    const next = remainingYears[0];
-    if (!next || busy.current) return;
-    setGroups(next.groups); setRemainingYears((years) => years.slice(1));
-    setResult(null); setScreenshotsOnly(false); setStep("similar");
-  };
-  const groupDate = groups[0]?.assets[0]?.takenAt;
-  const displayedDay = groupDate && (step === "similar" || (step === "done" && !screenshotsOnly)) ? new Date(groupDate) : day;
-  const dateLabel = displayedDay?.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) ?? "Today";
+  const acrossYears = step === "similar" || (step === "done" && !screenshotsOnly);
+  const dateLabel = (day?.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(acrossYears ? {} : { year: "numeric" as const }) }) ?? "Today") + (acrossYears ? " · Across years" : "");
 
   return (
     <main className="safe-page mx-auto flex min-h-screen max-w-md flex-col px-5">
@@ -146,7 +139,7 @@ export function Cleanup() {
           <div className="rounded-2xl bg-card p-4"><HardDrive className="mx-auto h-5 w-5 text-primary" /><p className="mt-1 font-display text-2xl font-bold">{formatBytes(metrics.freedBytes)}</p><p className="text-xs text-muted-foreground">removed all-time</p></div>
         </div>
         <div className="mt-7 flex w-full flex-col gap-3">
-          {remainingYears.length > 0 ? <><p className="text-sm text-muted-foreground">Next: {remainingYears[0]?.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</p><Button onClick={continueYear}>Continue to next year</Button></> : remainingDays.length > 0 ? <><p className="text-sm text-muted-foreground">{remainingDays.length} days left · Next: {remainingDays[0]?.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p><Button onClick={() => startDay(remainingDays)}>Continue to next day</Button></> : day && <><Button onClick={() => startDay(nextDays(day, -1))}>Clean 5 days before</Button><Button variant="outline" onClick={() => startDay(nextDays(day, 1))}>Clean 5 days ahead</Button></>}
+          {remainingDays.length > 0 ? <><p className="text-sm text-muted-foreground">{remainingDays.length} days left · Next: {remainingDays[0]?.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p><Button onClick={() => startDay(remainingDays)}>Continue to next day</Button></> : day && <><Button onClick={() => startDay(nextDays(day, -1))}>Clean 5 days before</Button><Button variant="outline" onClick={() => startDay(nextDays(day, 1))}>Clean 5 days ahead</Button></>}
           <Button variant="outline" onClick={() => moreScreenshots(true)}>Swipe 50 more screenshots</Button>
         </div>
         <Link to="/" className="mt-7 text-sm font-semibold text-primary">Back home</Link>
@@ -214,45 +207,3 @@ function SwipeDeck({ items, onDecide, onEmpty }: { items: PhotoAsset[]; onDecide
   );
 }
 
-function SimilarPicker({ groups, onDone, saving }: { groups: SimilarGroup[]; onDone: (del: PhotoAsset[]) => void; saving: boolean }) {
-  const [g, setG] = useState(0);
-  const [keep, setKeep] = useState<Record<string, Set<string>>>({});
-  const group = groups[g];
-  if (!group) return null;
-  const sel = keep[group.id] ?? new Set<string>();
-  const toggle = (id: string) => {
-    const next = new Set(sel);
-    if (next.has(id)) next.delete(id); else if (canSelectMore(next.size)) next.add(id); else return;
-    setKeep({ ...keep, [group.id]: next });
-  };
-  const next = () => {
-    if (g < groups.length - 1) return setG(g + 1);
-    onDone(groups.flatMap((gr) => gr.assets.filter((a) => !(keep[gr.id]?.has(a.id)))));
-  };
-  const loc = group.assets[0]?.exif?.location;
-
-  return (
-    <div className="flex flex-1 flex-col">
-      <p className="mb-1 text-sm font-semibold text-primary">{group.assets[0] && new Date(group.assets[0].takenAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</p>
-      <p className="mb-1 text-sm text-muted-foreground">Group {g + 1} of {groups.length} · {group.assets.length} shots{loc ? ` · ${loc}` : ""}</p>
-      <p className="mb-4 text-sm">Pick up to {MAX_KEEP_PER_GROUP} images to keep <span className="text-primary">({sel.size}/{MAX_KEEP_PER_GROUP})</span></p>
-      <div className="grid grid-cols-3 gap-2">
-        {group.assets.map((a) => {
-          const on = sel.has(a.id);
-          const disabled = !on && !canSelectMore(sel.size);
-          return (
-            <Button variant="ghost" key={a.id} onClick={() => toggle(a.id)} aria-label={`Keep photo ${group.assets.indexOf(a) + 1}`} aria-pressed={on} className={`relative h-auto w-full aspect-square overflow-hidden rounded-xl p-0 ring-2 transition ${on ? "ring-success" : "ring-transparent"} ${disabled ? "opacity-40" : ""}`}>
-              <img src={a.uri} alt="" className="h-full w-full object-cover" />
-              {on ? <span className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-success-soft text-success"><Check className="h-4 w-4 stroke-[3]" /></span>
-                : sel.size > 0 && <span className="absolute inset-0 grid place-items-center bg-scrim"><Trash2 className="h-5 w-5 text-destructive" /></span>}
-            </Button>
-          );
-        })}
-      </div>
-      <p className="mt-4 text-sm text-muted-foreground">{group.assets.length - sel.size} will be deleted · {formatBytes(group.assets.filter((a) => !sel.has(a.id)).reduce((s, a) => s + a.sizeBytes, 0))}</p>
-      <Button disabled={sel.size === 0 || saving} onClick={next} className="mt-auto h-auto rounded-full bg-primary py-4 font-semibold text-primary-foreground disabled:opacity-40">
-        {saving ? "Removing…" : g < groups.length - 1 ? "Next group" : "Finish cleanup"}
-      </Button>
-    </div>
-  );
-}

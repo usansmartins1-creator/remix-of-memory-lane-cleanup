@@ -53,7 +53,7 @@ describe("cleanup continuation", () => {
     expect(screen.queryByRole("button", { name: "Continue to next day" })).not.toBeInTheDocument();
   });
 
-  it("deletes one historical day at a time and waits before showing the next year", async () => {
+  it("reviews all years in one session and deletes once after the final group", async () => {
     const p = new MockPhotoProvider();
     vi.spyOn(p, "getScreenshots").mockResolvedValue([]);
     const groups = [2024, 2023].map((year) => ({
@@ -68,17 +68,13 @@ describe("cleanup continuation", () => {
     setPhotoProvider(p);
     render(<Cleanup />);
     fireEvent.click(await screen.findByRole("button", { name: "Keep photo 1" }));
-    fireEvent.click(screen.getByRole("button", { name: "Finish cleanup" }));
-    await screen.findByRole("heading", { name: "Cleanup complete" });
-    expect(remove).toHaveBeenCalledWith(["2024-1", "2024-2", "2024-3", "2024-4"]);
-    expect(screen.queryByRole("button", { name: "Keep photo 1" })).not.toBeInTheDocument();
-    expect(remove).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Continue to next year" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next group" }));
+    expect(remove).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("button", { name: "Keep photo 1" }));
     fireEvent.click(screen.getByRole("button", { name: "Finish cleanup" }));
     await screen.findByRole("heading", { name: "Cleanup complete" });
-    expect(remove).toHaveBeenLastCalledWith(["2023-1", "2023-2", "2023-3", "2023-4"]);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledWith(["2024-1", "2024-2", "2024-3", "2024-4", "2023-1", "2023-2", "2023-3", "2023-4"]);
     expect(scans).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: "Continue to next year" })).not.toBeInTheDocument();
   });
 });

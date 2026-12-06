@@ -39,6 +39,7 @@ use the editor.
 - Use separate semantic photo-overlay foreground and selection-success tokens in the global stylesheet — photo captions stay legible independently of the page theme.
 - Keep screenshot decisions as device-local IDs in `cleanup-state.ts` and exclude them inside providers before applying batch limits, so kept photos never reappear just because a batch is full.
 - Day continuations use an explicit queue and a success-screen checkpoint after each day; never start the next scan automatically.
-- Partition similar results into dated checkpoints with `similarDays` and retain a separate calendar-date anchor for five-day continuations; this prevents automatic cross-year cleanup and shifts into the wrong year.
+- Flatten date-isolated `similarDays` groups into one cleanup session across years, with a single completion checkpoint per selected month/day and a separate calendar anchor for five-day continuations; this avoids year-by-year interruptions without mixing photos across dates.
+- Keep grid and enlarged-preview selections in `SimilarPicker`'s shared state, allowing zero to three keeps per group; this makes both views produce identical deletion decisions.
 - Schedule opt-in iOS reminders through the existing native bridge, using dated local scan estimates; iOS background execution cannot guarantee a fresh daily scan and private photos must not be uploaded for reminders.
 - Keep reel audio lifecycle in `use-reel-audio.ts`: unlock sound in the user's click, fade through Web Audio, and stop on pause, completion, or unmount; serve the bundled clips from local `public/music` paths on every origin so native playback never depends on a remote asset host.

@@ -37,3 +37,9 @@
 - [x] Show dated groups and pause at each year's completed day; preserve five-day continuations.
 - [x] Test date isolation, provider bridge, and cleanup checkpoints; verify browser flow (41 tests passed).
 - [ ] Compile and verify multi-year matching on iPhone. Blocked: external Xcode wrapper and device unavailable.
+
+# Combined cleanup and large photo previews
+- [ ] Combine all matching years into one session while keeping groups date-isolated.
+- [ ] Allow continuing with zero keeps to delete a whole group.
+- [ ] Add large photo previews with synchronized keep selection and navigation.
+- [ ] Run cleanup regressions and verify preview and deletion flows in the browser.
