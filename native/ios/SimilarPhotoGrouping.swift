@@ -3,10 +3,10 @@ import Foundation
 /// Complete-link grouping: every pair in a group must match. A similar middle
 /// image cannot chain two unrelated images into the same deletion group.
 enum SimilarPhotoGrouping {
-    // Vision revision 1 distances are not normalized. The previous 5.0 cutoff
-    // rejected ordinary near-duplicates; 10.0 is a less conservative starting
-    // point that still requires every pair in a group to match.
-    static let distanceCutoff: Float = 10.0
+    // Vision revision 1 distances are not normalized. The 15.0 trial cutoff
+    // allows more variation in framing than 10.0 while still requiring every
+    // pair in a group to match. Validate on representative device photos.
+    static let distanceCutoff: Float = 15.0
 
     static func onThisDay(_ created: Date, selected: Date, calendar: Calendar) -> Bool {
         let actual = calendar.dateComponents([.year, .month, .day], from: created)

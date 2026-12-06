@@ -32,8 +32,10 @@ final class SimilarPhotoGroupingTests: XCTestCase {
     }
 
     func testCalibratedDistanceCutoff() {
-        XCTAssertTrue(SimilarPhotoGrouping.isMatch(distance: 10.0, firstBurst: nil, secondBurst: nil))
-        XCTAssertFalse(SimilarPhotoGrouping.isMatch(distance: 10.01, firstBurst: nil, secondBurst: nil))
+        XCTAssertEqual(SimilarPhotoGrouping.distanceCutoff, 15.0)
+        XCTAssertTrue(SimilarPhotoGrouping.isMatch(distance: 12.0, firstBurst: nil, secondBurst: nil))
+        XCTAssertTrue(SimilarPhotoGrouping.isMatch(distance: 15.0, firstBurst: nil, secondBurst: nil))
+        XCTAssertFalse(SimilarPhotoGrouping.isMatch(distance: 15.01, firstBurst: nil, secondBurst: nil))
         XCTAssertFalse(SimilarPhotoGrouping.isMatch(distance: .nan, firstBurst: nil, secondBurst: nil))
     }
 

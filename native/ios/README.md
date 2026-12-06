@@ -56,8 +56,8 @@ until the plugin is compiled and tested on a device.
   Matching runs on-device; no images or features are uploaded. PhotoKit may
   download iCloud thumbnails when needed. Limited access restricts the scan to
   the user's selected photos.
-- Vision revision 1 is pinned with a distance cutoff of 10.0 (raised from the
-  overly conservative 5.0 after missed-match reports). Known frames from the
+- Vision revision 1 is pinned with a trial distance cutoff of 15.0 (raised from
+  10.0 to allow more variation in framing after missed-match reports). Known frames from the
   same PhotoKit burst also match even when their visual distance is higher.
   Every pair in a group must match: matching A–B and B–C alone cannot put an
   unrelated A–C pair in one group. Singletons are excluded; the existing bridge
