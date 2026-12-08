@@ -39,7 +39,8 @@
 - [ ] Compile and verify multi-year matching on iPhone. Blocked: external Xcode wrapper and device unavailable.
 
 # Combined cleanup and large photo previews
-- [ ] Combine all matching years into one session while keeping groups date-isolated.
-- [ ] Allow continuing with zero keeps to delete a whole group.
-- [ ] Add large photo previews with synchronized keep selection and navigation.
-- [ ] Run cleanup regressions and verify preview and deletion flows in the browser.
+- [x] Combine all matching years into one session while keeping groups date-isolated.
+- [x] Allow continuing with zero keeps to delete a whole group.
+- [x] Add large photo previews with synchronized keep selection and navigation.
+- [x] Run cleanup regressions (34 passed) and verify preview, deletion, and saved totals at mobile, current-preview, and desktop sizes.
+- [x] Recommend a next step after remixing: test preview cleanup, then update the iPhone app and verify real-photo cleanup.

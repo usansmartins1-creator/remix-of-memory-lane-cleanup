@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Maximize2, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Heart, Maximize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { canSelectMore, formatBytes, MAX_KEEP_PER_GROUP } from "@/lib/photos/metrics";
@@ -69,7 +69,7 @@ export function SimilarPicker({ groups, onDone, saving }: { groups: SimilarGroup
           <div className="mx-auto flex w-full max-w-md shrink-0 flex-col gap-2">
             <p className="text-center text-sm text-muted-foreground">{previewKept ? "Marked to keep" : "Marked for deletion"}</p>
             <Button variant={previewKept ? "secondary" : "default"} aria-label="Keep this photo" aria-pressed={previewKept} disabled={saving || (!previewKept && !canSelectMore(sel.size))} onClick={() => { if (preview) toggle(preview.id); }} className={previewKept ? "bg-success-soft text-success" : ""}>
-              {previewKept ? <Check /> : <Trash2 />} {previewKept ? "Keep selected" : "Keep this photo"}
+              {previewKept ? <Check /> : <Heart />} {previewKept ? "Keep selected" : "Keep this photo"}
             </Button>
           </div>
         </DialogContent>

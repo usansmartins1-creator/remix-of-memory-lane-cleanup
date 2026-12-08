@@ -35,7 +35,7 @@ export function onThisDay(created: Date, selected: Date) {
 
 export interface SimilarDay { date: Date; groups: SimilarGroup[] }
 
-/** Keep each actual local date in its own checkpoint, even for custom providers. */
+/** Keep groups isolated by actual local date, even for custom providers. */
 export function similarDays(groups: SimilarGroup[]): SimilarDay[] {
   const days = new Map<string, SimilarDay>();
   for (const group of groups) {

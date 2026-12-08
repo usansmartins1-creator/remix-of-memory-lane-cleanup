@@ -49,10 +49,13 @@ until the plugin is compiled and tested on a device.
   the selected year**, including ordinary separate shots and bursts. For example,
   selecting December 5 scans Dec 5, 2026, Dec 5, 2025, Dec 5, 2024, etc. Each exact
   local date is isolated before comparisons: 2024 photos never match 2023 photos.
-  The initial task uses today's month/day. Cleanup starts with the newest matching
-  day and requires **Continue to next year** after each completed day's success screen.
-  After all matching years, success offers five days before or ahead of the selected
-  calendar-date anchor, requiring Continue after every completed day/year.
+  The initial task uses today's month/day. Cleanup reviews dated groups from all
+  matching years in one session, newest first, with one final success screen.
+  Success offers five days before or ahead of the selected calendar-date anchor,
+  requiring Continue after every completed month/day session (not after each year).
+  Users may keep zero to three photos per group; zero keeps marks the entire group
+  for deletion. Each grid photo has an enlarge control; the full-screen preview
+  supports previous/next navigation and the same keep choices as the grid.
   Matching runs on-device; no images or features are uploaded. PhotoKit may
   download iCloud thumbnails when needed. Limited access restricts the scan to
   the user's selected photos.
@@ -112,8 +115,10 @@ the external wrapper; they cannot be verified in the browser preview.
 For multi-year cleanup, update **both** `RewindPhotosPlugin.swift` and
 `SimilarPhotoGrouping.swift`, rebuild, and reinstall. Confirm five near-identical
 photos dated Dec 5, 2024 form their own group, five dated Dec 5, 2023 form another,
-and Dec 4/6 photos are excluded. Verify the date on each group and that finishing
-2024 pauses on success before continuing to 2023. Publishing web changes alone
+and Dec 4/6 photos are excluded. Verify the date on each group, that Next group
+continues directly from 2024 to 2023, and that only Finish cleanup requests deletion
+and shows success. Test zero-keeps deletion and keep selection in the enlarged
+preview, including Apple's cancellation prompt. Publishing web changes alone
 cannot replace the older native plugin's today-only fetch.
 
 ## Screenshot decisions, music, and daily reminders
