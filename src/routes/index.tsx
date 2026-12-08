@@ -91,7 +91,7 @@ function HomePage() {
       </section>
 
       {!loading && !error && <>
-        <p className="mt-8 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">Today's cleanup</p>
+        <p className="mt-8 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">Cleanup tasks</p>
         <Link to="/cleanup" className="glass mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-3xl border border-border p-5 transition hover:border-primary">
           <div className="min-w-0">
             <h3 className="font-display text-xl font-bold">5‑minute tidy</h3>
