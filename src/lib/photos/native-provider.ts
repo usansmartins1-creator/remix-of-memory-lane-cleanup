@@ -35,7 +35,7 @@ export class NativePhotoProvider implements PhotoLibraryProvider {
 
   private async requirePermission() {
     if (!(await this.requestPermission())) {
-      throw new Error("Photo access is off. Allow Rewind access in iPhone Settings → Apps → Rewind → Photos, then try again.");
+      throw new Error("Photo access is off. Allow Memory Lane access in iPhone Settings → Apps → Memory Lane → Photos, then try again.");
     }
   }
 

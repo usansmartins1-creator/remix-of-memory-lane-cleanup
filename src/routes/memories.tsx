@@ -7,9 +7,9 @@ import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/memories")({
   head: () => ({ meta: [
-    { title: "On This Day — Rewind" },
+    { title: "On This Day — Memory Lane" },
     { name: "description", content: "A story reel of photos taken on this date in past years." },
-    { property: "og:title", content: "On This Day — Rewind" },
+    { property: "og:title", content: "On This Day — Memory Lane" },
     { property: "og:description", content: "A story reel of photos taken on this date in past years." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },

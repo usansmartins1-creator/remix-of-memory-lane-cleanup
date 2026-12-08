@@ -11,9 +11,9 @@ import { SimilarPicker } from "@/components/similar-picker";
 
 export const Route = createFileRoute("/cleanup")({
   head: () => ({ meta: [
-    { title: "Daily Cleanup — Rewind" },
+    { title: "Daily Cleanup — Memory Lane" },
     { name: "description", content: "Swipe through screenshots and pick the best of similar photos." },
-    { property: "og:title", content: "Daily Cleanup — Rewind" },
+    { property: "og:title", content: "Daily Cleanup — Memory Lane" },
     { property: "og:description", content: "Swipe through screenshots and pick the best of similar photos." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
@@ -63,7 +63,7 @@ export function Cleanup() {
     reviewed.current.add(asset.id);
     if (keep) {
       try { rememberScreenshot(asset.id); }
-      catch { setError("This iPhone couldn't save your keep choice. It may appear again after you close Rewind."); }
+      catch { setError("This iPhone couldn't save your keep choice. It may appear again after you close Memory Lane."); }
     } else setToDelete((items) => [...items, asset]);
   };
 

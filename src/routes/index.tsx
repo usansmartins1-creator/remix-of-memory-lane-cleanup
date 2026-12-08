@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Flame, HardDrive, Sparkles, Trash2, Play, ChevronRight } from "lucide-react";
+import { Flame, HardDrive, Sparkles, Trash2, Play, ChevronRight, Home, Layers, Images } from "lucide-react";
 import { getPhotoProvider, type PhotoAsset } from "@/lib/photos/service";
 import { currentStreak, formatBytes } from "@/lib/photos/metrics";
 import { useMetrics } from "@/lib/photos/use-metrics";
@@ -10,17 +10,17 @@ import { keptScreenshotIds } from "@/lib/photos/cleanup-state";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
-    { title: "Rewind — Today in your photos" },
+    { title: "Memory Lane — Today in your photos" },
     { name: "description", content: "Your daily memory reel and a quick camera roll cleanup." },
-    { property: "og:title", content: "Rewind — Today in your photos" },
+    { property: "og:title", content: "Memory Lane — Today in your photos" },
     { property: "og:description", content: "Your daily memory reel and a quick camera roll cleanup." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),
-  component: Home,
+  component: HomePage,
 });
 
-function Home() {
+function HomePage() {
   const { metrics } = useMetrics();
   const [memories, setMemories] = useState<PhotoAsset[]>([]);
   const [counts, setCounts] = useState({ ss: 0, groups: 0 });
@@ -44,29 +44,44 @@ function Home() {
   const years = new Set(memories.map((m) => new Date(m.takenAt).getFullYear())).size;
   const cover = memories.at(-1);
 
+  const weekday = new Date().toLocaleDateString(undefined, { weekday: "long" });
+  const dayLabel = new Date().toLocaleDateString(undefined, { day: "numeric", month: "long" });
+  const coverYear = cover ? new Date(cover.takenAt).getFullYear() : 0;
+  const yearSpan = memories.length ? `${Math.min(...memories.map((m) => new Date(m.takenAt).getFullYear()))}–${coverYear}` : "";
+
   return (
-    <main className="safe-page mx-auto min-h-screen max-w-md px-5">
+    <main className="safe-page mx-auto min-h-screen max-w-md px-5 pb-32">
       <header className="mb-6">
-        <p className="text-sm uppercase tracking-[0.2em] text-muted-foreground">{today}</p>
-        <h1 className="font-display text-4xl font-bold">Rewind</h1>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">{weekday} · Memory Lane</p>
+        <h1 className="font-display text-4xl font-bold">{dayLabel}</h1>
       </header>
 
       {loading || error || !cover ? (
-        <section className="flex min-h-64 flex-col items-start justify-center gap-3 border-y border-border py-8">
+        <section className="glow-card flex min-h-64 flex-col items-start justify-center gap-3 rounded-[2rem] p-6">
           <Sparkles className="h-6 w-6 text-primary" />
           <h2 className="font-display text-2xl font-bold">{loading ? "Loading your photos…" : error ? "Connect your photos" : "No memories on this day"}</h2>
           <p className="text-sm text-muted-foreground">{error || (loading ? "" : "No accessible photos from this date in past years.")}</p>
           {error && <Button onClick={() => setAttempt((a) => a + 1)}>Try again</Button>}
         </section>
-      ) : <Link to="/memories" className="group relative block aspect-[4/5] overflow-hidden rounded-3xl bg-muted">
-        {cover && <img src={cover.uri} alt="" className="kb-a absolute inset-0 h-full w-full object-cover" />}
-        <div className="absolute inset-0 bg-gradient-to-t from-scrim via-transparent to-transparent" />
-        <div className="absolute bottom-0 p-6">
-          <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground"><Sparkles className="h-3 w-3" /> On this day</span>
-          <h2 className="mt-3 font-display text-3xl font-bold text-photo-foreground">{years} years of {today}</h2>
-          <p className="text-sm text-photo-foreground/85">{memories.length} memories</p>
+      ) : <Link to="/memories" className="glow-card group block rounded-[2rem] p-3 pb-5">
+        <div className="relative aspect-[4/3] overflow-hidden rounded-[1.5rem] bg-muted">
+          <img src={cover.uri} alt="" className="kb-a absolute inset-0 h-full w-full object-cover" />
+          <span className="glass absolute left-3 top-3 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-foreground">From your library</span>
+          <span className="glass absolute right-3 top-3 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-foreground">{memories.length} photos</span>
+          <span aria-hidden className="absolute inset-x-0 bottom-4 text-center font-display text-8xl font-extrabold text-photo-foreground/45">{coverYear}</span>
         </div>
-        <div className="absolute right-5 top-5 grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground transition group-hover:scale-110"><Play className="h-5 w-5 fill-current" /></div>
+        <div className="px-3 pt-4">
+          <div className="flex items-center">
+            {memories.slice(0, 3).map((m) => <img key={m.id} src={m.uri} alt="" className="-mr-2 h-10 w-10 rounded-full border-2 border-background object-cover" />)}
+            {memories.length > 3 && <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-background bg-secondary text-xs font-bold text-primary">+{memories.length - 3}</span>}
+          </div>
+          <h2 className="mt-3 font-display text-3xl font-bold">{years} years ago today</h2>
+          <p className="text-sm text-muted-foreground">{yearSpan}</p>
+          <div className="mt-4 flex items-center gap-4">
+            <span className="grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition group-hover:scale-105"><Play className="h-5 w-5 fill-current" /></span>
+            <div><p className="font-bold">Play memory story</p><p className="text-xs text-muted-foreground">with music</p></div>
+          </div>
+        </div>
       </Link>}
 
       <section className="mt-6 grid grid-cols-3 gap-3">
@@ -75,23 +90,31 @@ function Home() {
         <Stat icon={<HardDrive className="h-4 w-4 text-primary" />} value={formatBytes(metrics.freedBytes)} label="freed" />
       </section>
 
-      {!loading && !error && <Link to="/cleanup" className="mt-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-3xl border border-border bg-card p-5 transition hover:border-primary">
-        <div className="min-w-0">
-          <p className="text-xs uppercase tracking-widest text-primary">Daily cleanup</p>
-          <h3 className="mt-1 font-display text-xl font-bold">5‑minute tidy</h3>
-          <p className="text-sm text-muted-foreground">{counts.ss} screenshots · {counts.groups} similar groups</p>
-        </div>
-        <ChevronRight className="h-6 w-6 shrink-0 text-muted-foreground" />
-      </Link>}
+      {!loading && !error && <>
+        <p className="mt-8 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">Today's cleanup</p>
+        <Link to="/cleanup" className="glass mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-3xl border border-border p-5 transition hover:border-primary">
+          <div className="min-w-0">
+            <h3 className="font-display text-xl font-bold">5‑minute tidy</h3>
+            <p className="text-sm text-muted-foreground">{counts.ss} screenshots · {counts.groups} similar groups</p>
+          </div>
+          <ChevronRight className="h-6 w-6 shrink-0 text-muted-foreground" />
+        </Link>
+      </>}
       <DailyReminder />
       {libraryName && <p className="mt-6 text-center text-xs text-muted-foreground">Library: {libraryName}</p>}
+
+      <nav aria-label="Main" className="glass safe-dock fixed left-1/2 z-20 grid w-[min(22rem,calc(100%-2.5rem))] -translate-x-1/2 grid-cols-3 rounded-full border border-border py-2 shadow-lg">
+        <Link to="/" className="flex flex-col items-center gap-0.5 text-xs font-semibold text-primary"><Home className="h-5 w-5" />Today</Link>
+        <Link to="/cleanup" className="flex flex-col items-center gap-0.5 text-xs font-semibold text-muted-foreground"><Layers className="h-5 w-5" />Cleanup</Link>
+        <Link to="/memories" className="flex flex-col items-center gap-0.5 text-xs font-semibold text-muted-foreground"><Images className="h-5 w-5" />Memories</Link>
+      </nav>
     </main>
   );
 }
 
 function Stat({ icon, value, label }: { icon: React.ReactNode; value: string; label: string }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-4">
+    <div className="glass rounded-2xl border border-border p-4">
       {icon}
       <p className="mt-2 font-display text-xl font-bold">{value}</p>
       <p className="text-xs text-muted-foreground">{label}</p>

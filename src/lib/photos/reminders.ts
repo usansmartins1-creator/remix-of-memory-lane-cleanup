@@ -14,7 +14,7 @@ export const nativeRemindersSupported = () => Capacitor.isNativePlatform();
 
 export function reminderBody(bytes: number, scannedAt: Date) {
   const date = scannedAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  return `Time for today's cleanup. Up to ${formatBytes(bytes)} to review, estimated from your ${date} scan. Open Rewind for today's total.`;
+  return `Time for today's cleanup. Up to ${formatBytes(bytes)} to review, estimated from your ${date} scan. Open Memory Lane for today's total.`;
 }
 
 export async function setDailyReminder(enabled: boolean) {
@@ -33,7 +33,7 @@ export async function setDailyReminder(enabled: boolean) {
   const result = await bridge.scheduleReminder({ body: reminderBody(savingsEstimate(shots, groups), today), hour: 9, minute: 0 });
   if (!result.enabled) {
     localStorage.removeItem(KEY);
-    throw new Error("Notifications are off. Allow Rewind notifications in iPhone Settings, then try again.");
+    throw new Error("Notifications are off. Allow Memory Lane notifications in iPhone Settings, then try again.");
   }
   localStorage.setItem(KEY, "on");
   return true;

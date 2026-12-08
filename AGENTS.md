@@ -43,3 +43,4 @@ use the editor.
 - Keep grid and enlarged-preview selections in `SimilarPicker`'s shared state, allowing zero to three keeps per group; this makes both views produce identical deletion decisions.
 - Schedule opt-in iOS reminders through the existing native bridge, using dated local scan estimates; iOS background execution cannot guarantee a fresh daily scan and private photos must not be uploaded for reminders.
 - Keep reel audio lifecycle in `use-reel-audio.ts`: unlock sound in the user's click, fade through Web Audio, and stop on pause, completion, or unmount; serve the bundled clips from local `public/music` paths on every origin so native playback never depends on a remote asset host.
+- Global pastel glow look lives in `glow-card`/`glass` utilities in styles.css; reuse them instead of per-screen gradients.
