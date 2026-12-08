@@ -40,14 +40,15 @@ function HomePage() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [attempt]);
-  const today = new Date().toLocaleDateString(undefined, { month: "long", day: "numeric" });
-  const years = new Set(memories.map((m) => new Date(m.takenAt).getFullYear())).size;
   const cover = memories.at(-1);
 
   const weekday = new Date().toLocaleDateString(undefined, { weekday: "long" });
   const dayLabel = new Date().toLocaleDateString(undefined, { day: "numeric", month: "long" });
   const coverYear = cover ? new Date(cover.takenAt).getFullYear() : 0;
-  const yearSpan = memories.length ? `${Math.min(...memories.map((m) => new Date(m.takenAt).getFullYear()))}–${coverYear}` : "";
+  const memoryYears = memories.map((m) => new Date(m.takenAt).getFullYear());
+  const firstYear = memoryYears.length ? Math.min(...memoryYears) : 0;
+  const lastYear = memoryYears.length ? Math.max(...memoryYears) : 0;
+  const yearSpan = memoryYears.length ? (firstYear === lastYear ? `${firstYear}` : `${firstYear}–${lastYear}`) : "";
 
   return (
     <main className="safe-page mx-auto min-h-screen max-w-md px-5 pb-32">
@@ -71,15 +72,15 @@ function HomePage() {
           <span aria-hidden className="absolute inset-x-0 bottom-4 text-center font-display text-8xl font-extrabold text-photo-foreground/45">{coverYear}</span>
         </div>
         <div className="px-3 pt-4">
-          <div className="flex items-center">
-            {memories.slice(0, 3).map((m) => <img key={m.id} src={m.uri} alt="" className="-mr-2 h-10 w-10 rounded-full border-2 border-background object-cover" />)}
-            {memories.length > 3 && <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-background bg-secondary text-xs font-bold text-primary">+{memories.length - 3}</span>}
-          </div>
-          <h2 className="mt-3 font-display text-3xl font-bold">{years} years ago today</h2>
-          <p className="text-sm text-muted-foreground">{yearSpan}</p>
-          <div className="mt-4 flex items-center gap-4">
-            <span className="grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition group-hover:scale-105"><Play className="h-5 w-5 fill-current" /></span>
-            <div><p className="font-bold">Play memory story</p><p className="text-xs text-muted-foreground">with music</p></div>
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <span className="grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition group-hover:scale-105"><Play className="h-5 w-5 fill-current" /></span>
+              <div className="min-w-0"><p className="font-bold whitespace-nowrap">Play memory story</p><p className="text-xs text-muted-foreground">{yearSpan}</p></div>
+            </div>
+            <div className="flex shrink-0 items-center">
+              {memories.slice(0, 2).map((m) => <img key={m.id} src={m.uri} alt="" className="-mr-2 h-10 w-10 rounded-full border-2 border-background object-cover" />)}
+              {memories.length > 3 && <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-background bg-secondary text-xs font-bold text-primary">+{memories.length - 3}</span>}
+            </div>
           </div>
         </div>
       </Link>}
@@ -94,7 +95,7 @@ function HomePage() {
         <p className="mt-8 text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground">Cleanup tasks</p>
         <Link to="/cleanup" className="glass mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-3xl border border-border p-5 transition hover:border-primary">
           <div className="min-w-0">
-            <h3 className="font-display text-xl font-bold">5‑minute tidy</h3>
+            <h3 className="font-display text-xl font-bold">Today's 5-min cleanup</h3>
             <p className="text-sm text-muted-foreground">{counts.ss} screenshots · {counts.groups} similar groups</p>
           </div>
           <ChevronRight className="h-6 w-6 shrink-0 text-muted-foreground" />
