@@ -30,9 +30,18 @@ export function SimilarPicker({ groups, onDone, saving }: { groups: SimilarGroup
 
   return (
     <div className="flex flex-1 flex-col">
-      <p className="mb-1 text-sm font-semibold text-primary">{date}</p>
-      <p className="mb-1 text-sm text-muted-foreground">Group {g + 1} of {groups.length} · {group.assets.length} shots{loc ? ` · ${loc}` : ""}</p>
-      <p className="mb-4 text-sm">Pick up to {MAX_KEEP_PER_GROUP} images to keep <span className="text-primary">({sel.size}/{MAX_KEEP_PER_GROUP})</span></p>
+      <p className="mb-3 font-display text-lg font-bold">Pick up to {MAX_KEEP_PER_GROUP} images to keep <span className="text-primary">({sel.size}/{MAX_KEEP_PER_GROUP})</span></p>
+      <div className="mb-4">
+        <div className="mb-2 flex items-baseline justify-between gap-3">
+          <p className="text-sm font-semibold text-primary">Group {g + 1} of {groups.length}</p>
+          <p className="truncate text-xs text-muted-foreground">{group.assets.length} shots{loc ? ` · ${loc}` : ""}</p>
+        </div>
+        <div className="flex gap-1" role="progressbar" aria-valuemin={1} aria-valuemax={groups.length} aria-valuenow={g + 1} aria-label={`Group ${g + 1} of ${groups.length}`}>
+          {groups.map((gr, i) => (
+            <span key={gr.id} className={`h-1.5 min-w-0 flex-1 rounded-full transition-colors duration-300 ${i < g ? "bg-primary" : i === g ? "bg-primary/55" : "bg-border"}`} />
+          ))}
+        </div>
+      </div>
       <div className="grid grid-cols-3 gap-2">
         {group.assets.map((a, index) => {
           const on = sel.has(a.id);

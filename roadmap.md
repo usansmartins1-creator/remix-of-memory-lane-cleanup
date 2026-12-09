@@ -49,3 +49,8 @@
 - [x] Rename "Swipe 50 more screenshots" to "Clean more screenshots".
 - [x] Rename "Continue to similar photos" to "Continue with photo library".
 - [x] Verify both labels in the browser and keep tests passing.
+
+# Cleanup screen polish
+- [x] Remove the dated line above the "Memories to keep" group list.
+- [x] Restyle the "Group 1 of 5" line as a progress bar and verify on the cleanup screen.
+- [x] Move "Pick up to 3 images to keep" to a larger subheading under "Memories to keep" and verify.
