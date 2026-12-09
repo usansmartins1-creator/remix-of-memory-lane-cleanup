@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useReelAudio } from "@/lib/photos/use-reel-audio";
 import { X, MapPin, Camera, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { getPhotoProvider, type PhotoAsset } from "@/lib/photos/service";
+import { selectStoryPhotos } from "@/lib/photos/story";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/memories")({
@@ -31,7 +32,7 @@ function Memories() {
     setLoading(true);
     setError("");
     getPhotoProvider().getOnThisDay(new Date())
-      .then((assets) => { if (active) setItems(assets); })
+      .then((assets) => { if (active) setItems(selectStoryPhotos(assets)); })
       .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Your memories couldn't be loaded."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
