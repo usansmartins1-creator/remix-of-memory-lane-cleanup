@@ -31,17 +31,6 @@ export function SimilarPicker({ groups, onDone, saving }: { groups: SimilarGroup
   return (
     <div className="flex flex-1 flex-col">
       <p className="mb-3 font-display text-lg font-bold">Pick up to {MAX_KEEP_PER_GROUP} images to keep <span className="text-primary">({sel.size}/{MAX_KEEP_PER_GROUP})</span></p>
-      <div className="mb-4">
-        <div className="mb-2 flex items-baseline justify-between gap-3">
-          <p className="text-sm font-semibold text-primary">Group {g + 1} of {groups.length}</p>
-          <p className="truncate text-xs text-muted-foreground">{group.assets.length} shots{loc ? ` · ${loc}` : ""}</p>
-        </div>
-        <div className="flex gap-1" role="progressbar" aria-valuemin={1} aria-valuemax={groups.length} aria-valuenow={g + 1} aria-label={`Group ${g + 1} of ${groups.length}`}>
-          {groups.map((gr, i) => (
-            <span key={gr.id} className={`h-1.5 min-w-0 flex-1 rounded-full transition-colors duration-300 ${i < g ? "bg-primary" : i === g ? "bg-primary/55" : "bg-border"}`} />
-          ))}
-        </div>
-      </div>
       <div className="grid grid-cols-3 gap-2">
         {group.assets.map((a, index) => {
           const on = sel.has(a.id);
@@ -57,9 +46,20 @@ export function SimilarPicker({ groups, onDone, saving }: { groups: SimilarGroup
         })}
       </div>
       <p className="my-4 text-sm text-muted-foreground">{group.assets.length - sel.size} will be deleted · {formatBytes(group.assets.filter((a) => !sel.has(a.id)).reduce((s, a) => s + a.sizeBytes, 0))}</p>
-      <Button disabled={saving} onClick={next} className="mt-auto h-auto rounded-full py-4 font-semibold">
-        {saving ? "Removing…" : g < groups.length - 1 ? "Next group" : "Finish cleanup"}
-      </Button>
+      <div className="glass mt-auto rounded-3xl border border-border p-4">
+        <div className="mb-2 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-3">
+          <p className="text-sm font-semibold text-primary">Group {g + 1} of {groups.length}</p>
+          <p className="truncate text-right text-xs text-muted-foreground">{group.assets.length} shots{loc ? ` · ${loc}` : ""}</p>
+        </div>
+        <div className="mb-4 flex gap-1" role="progressbar" aria-valuemin={1} aria-valuemax={groups.length} aria-valuenow={g + 1} aria-label={`Group ${g + 1} of ${groups.length}`}>
+          {groups.map((gr, i) => (
+            <span key={gr.id} className={`h-1.5 min-w-0 flex-1 rounded-full transition-colors duration-300 ${i < g ? "bg-primary" : i === g ? "bg-primary/55" : "bg-border"}`} />
+          ))}
+        </div>
+        <Button disabled={saving} onClick={next} className="h-auto w-full rounded-full py-4 font-semibold">
+          {saving ? "Removing…" : g < groups.length - 1 ? "Next group" : "Finish cleanup"}
+        </Button>
+      </div>
       <Dialog open={!!preview} onOpenChange={(open) => { if (!open) setPreviewIndex(null); }}>
         <DialogContent className="safe-page inset-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-3 rounded-none border-0 px-4 shadow-none sm:rounded-none [&>button]:right-5 [&>button]:top-[calc(var(--app-safe-top)+1.5rem)]" onKeyDown={(e) => {
           if (previewIndex === null) return;
