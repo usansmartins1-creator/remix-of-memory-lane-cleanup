@@ -44,3 +44,8 @@
 - [x] Add large photo previews with synchronized keep selection and navigation.
 - [x] Run cleanup regressions (34 passed) and verify preview, deletion, and saved totals at mobile, current-preview, and desktop sizes.
 - [x] Recommend a next step after remixing: test preview cleanup, then update the iPhone app and verify real-photo cleanup.
+
+# Cleanup button wording
+- [x] Rename "Swipe 50 more screenshots" to "Clean more screenshots".
+- [x] Rename "Continue to similar photos" to "Continue with photo library".
+- [x] Verify both labels in the browser and keep tests passing.

@@ -25,7 +25,7 @@ describe("cleanup continuation", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Keep" }));
     await screen.findByRole("heading", { name: "Screenshots reviewed" });
     expect(getShots).toHaveBeenLastCalledWith(10, expect.objectContaining({ date: expect.any(Date) }));
-    fireEvent.click(screen.getByRole("button", { name: "Swipe 50 more screenshots" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clean more screenshots" }));
     await waitFor(() => expect(getShots).toHaveBeenLastCalledWith(50, { excludeIds: ["ss-0"] }));
     await screen.findByRole("button", { name: "Keep" });
   });

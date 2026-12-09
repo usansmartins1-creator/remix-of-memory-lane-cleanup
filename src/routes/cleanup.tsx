@@ -125,8 +125,8 @@ export function Cleanup() {
         <Check className="h-12 w-12 text-success" />
         <h2 className="font-display text-2xl font-bold">{emptyBatch ? "No more screenshots" : "Screenshots reviewed"}</h2>
         <p className="text-sm text-muted-foreground">{toDelete.length} ready to remove</p>
-        <Button onClick={() => moreScreenshots()}>Swipe 50 more screenshots</Button>
-        <Button variant="outline" disabled={saving} onClick={() => screenshotsOnly ? finish([]) : setStep("similar")}>{screenshotsOnly ? saving ? "Removing…" : "Finish screenshots" : "Continue to similar photos"}</Button>
+        <Button onClick={() => moreScreenshots()}>Clean more screenshots</Button>
+        <Button variant="outline" disabled={saving} onClick={() => screenshotsOnly ? finish([]) : setStep("similar")}>{screenshotsOnly ? saving ? "Removing…" : "Finish screenshots" : "Continue with photo library"}</Button>
       </div>}
       {!loading && step === "similar" && (groups.length ? <SimilarPicker key={groups[0]?.id} groups={groups} saving={saving} onDone={finish} /> : !error && <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 text-center"><h2 className="font-display text-2xl font-bold">No similar photos on this day</h2><p className="text-sm text-muted-foreground">{toDelete.length ? `${toDelete.length} screenshots ready to remove` : scanDiagnostics ? similarEmptyCopy(scanDiagnostics) : "Nothing to clean up on this date across the years."}</p>{scanDiagnostics && <p className="text-xs text-muted-foreground">Across years · Scan: {scanDiagnostics.assetCount} photos · {scanDiagnostics.comparisons} comparisons{scanDiagnostics.nearestDistance === null ? "" : ` · Closest ${scanDiagnostics.nearestDistance.toFixed(1)} (matches at ${scanDiagnostics.threshold.toFixed(1)} or below)`}</p>}<Button disabled={saving} onClick={() => finish([])}>{saving ? "Removing…" : "Finish this day"}</Button></div>)}
       {!loading && step === "similar" && !groups.length && error && <Button disabled={saving} onClick={() => finish([])}>Retry cleanup</Button>}
@@ -140,7 +140,7 @@ export function Cleanup() {
         </div>
         <div className="mt-7 flex w-full flex-col gap-3">
           {remainingDays.length > 0 ? <><p className="text-sm text-muted-foreground">{remainingDays.length} days left · Next: {remainingDays[0]?.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p><Button onClick={() => startDay(remainingDays)}>Continue to next day</Button></> : day && <><Button onClick={() => startDay(nextDays(day, -1))}>Clean 5 days before</Button><Button variant="outline" onClick={() => startDay(nextDays(day, 1))}>Clean 5 days ahead</Button></>}
-          <Button variant="outline" onClick={() => moreScreenshots(true)}>Swipe 50 more screenshots</Button>
+          <Button variant="outline" onClick={() => moreScreenshots(true)}>Clean more screenshots</Button>
         </div>
         <Link to="/" className="mt-7 text-sm font-semibold text-primary">Back home</Link>
       </div>}
