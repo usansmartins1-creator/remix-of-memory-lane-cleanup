@@ -40,21 +40,43 @@ describe("similar photo decisions", () => {
     expect(done.mock.calls[0]?.[0].map((asset) => asset.id)).toEqual(["2024-0", "2024-2", "2024-3", "2024-4"]);
   });
 
-  it("limits shared grid and preview selection to 3 while allowing unselection at the limit", () => {
+  it("allows selecting more than 3 photos and even keeping every photo in a group", () => {
     const done = vi.fn<(assets: PhotoAsset[]) => void>();
     render(<SimilarPicker groups={groups.slice(0, 1)} saving={false} onDone={done} />);
-    for (let i = 1; i <= 3; i++) fireEvent.click(screen.getByRole("button", { name: `Keep photo ${i}` }));
-    expect(screen.getByRole("button", { name: "Keep photo 4" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Preview photo 4" }));
+    for (let i = 1; i <= 4; i++) fireEvent.click(screen.getByRole("button", { name: `Keep photo ${i}` }));
+    expect(screen.getByRole("button", { name: "Keep photo 5" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Preview photo 5" }));
     const dialog = within(screen.getByRole("dialog"));
-    expect(dialog.getByRole("button", { name: "Keep this photo" })).toBeDisabled();
-    fireEvent.click(dialog.getByRole("button", { name: "Previous photo" }));
     expect(dialog.getByRole("button", { name: "Keep this photo" })).toBeEnabled();
-    fireEvent.click(dialog.getByRole("button", { name: "Keep this photo" }));
-    fireEvent.click(dialog.getByRole("button", { name: "Next photo" }));
     fireEvent.click(dialog.getByRole("button", { name: "Keep this photo" }));
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("button", { name: "Finish cleanup" }));
-    expect(done.mock.calls[0]?.[0].map((asset) => asset.id)).toEqual(["2024-2", "2024-4"]);
+    expect(done.mock.calls[0]?.[0]).toEqual([]);
+  });
+
+  it("marks unselected photos for deletion on load and switches badge when kept", () => {
+    render(<SimilarPicker groups={groups.slice(0, 1)} saving={false} onDone={vi.fn()} />);
+    const first = screen.getByRole("button", { name: "Keep photo 1" });
+    expect(within(first).getByText("Delete")).toBeInTheDocument();
+    fireEvent.click(first);
+    expect(within(first).getByText("Keep")).toBeInTheDocument();
+    expect(within(first).queryByText("Delete")).not.toBeInTheDocument();
+  });
+
+  it("navigates between photos by swiping left and right in expanded preview", () => {
+    render(<SimilarPicker groups={groups.slice(0, 1)} saving={false} onDone={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Preview photo 1" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const swipeArea = dialog.getByTestId("preview-swipe-area");
+    const swipe = (fromX: number, toX: number) => {
+      fireEvent(swipeArea, new MouseEvent("pointerdown", { bubbles: true, clientX: fromX }));
+      fireEvent(swipeArea, new MouseEvent("pointermove", { bubbles: true, clientX: toX }));
+      fireEvent(swipeArea, new MouseEvent("pointerup", { bubbles: true, clientX: toX }));
+    };
+    expect(dialog.getByText(/Photo 1 of 5/)).toBeInTheDocument();
+    swipe(250, 140);
+    expect(dialog.getByText(/Photo 2 of 5/)).toBeInTheDocument();
+    swipe(100, 220);
+    expect(dialog.getByText(/Photo 1 of 5/)).toBeInTheDocument();
   });
 });
