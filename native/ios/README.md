@@ -143,7 +143,7 @@ autoplay policy: audible playback still starts from the sound-button gesture.
 Verify sound offline with the silent switch on/off, mute/unmute, pause/resume,
 reel completion, and close.
 
-The home screen offers an opt-in **9 AM local time** reminder. This uses Apple's
+The home screen offers an opt-in **6 PM local time** reminder. This uses Apple's
 local notifications, not remote/APNs/FCM delivery: no Firebase service account,
 push entitlement, server, or uploaded library is needed. The native plugin adds
 one repeating calendar notification (`rewind.daily`), replacing it on refresh;
@@ -158,5 +158,5 @@ matching historical day,
 estimating deletion after keeping the three largest images in each group.
 The notification names the scan date. Opening/returning to home and completing
 cleanup refresh the estimate; it can become stale while the app remains closed.
-Photos stay on-device. Verify 9 AM delivery, denial, disabling, changing timezone,
+Photos stay on-device. Verify 6 PM delivery, denial, disabling, changing timezone,
 and the estimate refresh on a real iPhone; browser tests mock the native bridge.

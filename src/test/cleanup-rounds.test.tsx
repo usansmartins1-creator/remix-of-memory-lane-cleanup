@@ -30,6 +30,17 @@ describe("cleanup continuation", () => {
     await screen.findByRole("button", { name: "Keep" });
   });
 
+  it("asks to delete screenshots right after the last swipe, before Finish", async () => {
+    const p = new MockPhotoProvider();
+    vi.spyOn(p, "getScreenshots").mockResolvedValueOnce(await p.getScreenshots(1));
+    const remove = vi.spyOn(p, "deleteAssets");
+    setPhotoProvider(p);
+    render(<Cleanup />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await screen.findByRole("heading", { name: "Screenshots reviewed" });
+    await waitFor(() => expect(remove).toHaveBeenCalledWith(["ss-0"]));
+  });
+
   it("pauses after every day and never scans the next day without Continue", async () => {
     const p = new MockPhotoProvider();
     vi.spyOn(p, "getScreenshots").mockResolvedValue([]);

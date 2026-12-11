@@ -15,9 +15,9 @@ vi.mock("@/lib/photos/service", () => ({ getPhotoProvider: () => api }));
 describe("daily iPhone reminders", () => {
   beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); api.native.mockReturnValue(true); api.scheduleReminder.mockResolvedValue({ enabled: true }); });
 
-  it("schedules the daily reminder for 9 AM using a fresh local scan", async () => {
+  it("schedules the daily reminder for 6 PM using a fresh local scan", async () => {
     await setDailyReminder(true);
-    expect(api.scheduleReminder).toHaveBeenCalledWith({ hour: 9, minute: 0, body: expect.any(String) });
+    expect(api.scheduleReminder).toHaveBeenCalledWith({ hour: 18, minute: 0, body: expect.any(String) });
     expect(api.getScreenshots).toHaveBeenCalledWith(100, { date: expect.any(Date), excludeIds: keptScreenshotIds() });
     expect(api.getSimilarGroups).toHaveBeenCalledWith(30, expect.any(Date));
     expect(reminderEnabled()).toBe(true);

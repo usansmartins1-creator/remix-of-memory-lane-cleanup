@@ -23,7 +23,7 @@ export const Route = createFileRoute("/")({
 function HomePage() {
   const { metrics } = useMetrics();
   const [memories, setMemories] = useState<PhotoAsset[]>([]);
-  const [counts, setCounts] = useState({ ss: 0, groups: 0 });
+  const [counts, setCounts] = useState<{ ss: number; groups: number } | null>(null);
   const [libraryName, setLibraryName] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -34,10 +34,15 @@ function HomePage() {
     setLibraryName(p.name);
     setLoading(true);
     setError("");
-    Promise.all([p.getOnThisDay(new Date()), p.getScreenshots(10, { date: new Date(), excludeIds: keptScreenshotIds() }), p.getSimilarGroups(30)])
-      .then(([m, s, g]) => { if (active) { setMemories(m); setCounts({ ss: s.length, groups: g.length }); } })
+    // Show memories as soon as they arrive; the slower cleanup scan fills in its counts afterwards.
+    p.getOnThisDay(new Date())
+      .then((m) => { if (active) setMemories(m); })
       .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Your photo library couldn't be loaded."); })
       .finally(() => { if (active) setLoading(false); });
+    setCounts(null);
+    Promise.all([p.getScreenshots(10, { date: new Date(), excludeIds: keptScreenshotIds() }), p.getSimilarGroups(30)])
+      .then(([s, g]) => { if (active) setCounts({ ss: s.length, groups: g.length }); })
+      .catch(() => { if (active) setCounts({ ss: 0, groups: 0 }); });
     return () => { active = false; };
   }, [attempt]);
   const cover = memories.at(-1);
@@ -73,13 +78,13 @@ function HomePage() {
         </div>
         <div className="px-3 pt-4">
           <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <span className="grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition group-hover:scale-105"><Play className="h-5 w-5 fill-current" /></span>
-              <div className="min-w-0"><p className="font-bold whitespace-nowrap">Play memory story</p><p className="text-xs text-muted-foreground">{yearSpan}</p></div>
+            <div className="flex min-w-0 items-center gap-4">
+              <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition group-hover:scale-105"><Play className="h-5 w-5 fill-current" /></span>
+              <div className="min-w-0"><p className="truncate font-bold">Play memory story</p><p className="text-xs text-muted-foreground">{yearSpan}</p></div>
             </div>
-            <div className="flex shrink-0 items-center">
-              {memories.slice(0, 2).map((m) => <img key={m.id} src={m.uri} alt="" className="-mr-2 h-10 w-10 rounded-full border-2 border-background object-cover" />)}
-              {memories.length > 3 && <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-background bg-secondary text-xs font-bold text-primary">+{memories.length - 3}</span>}
+            <div className="flex shrink-0 items-center -space-x-3">
+              {memories.slice(0, 2).map((m) => <img key={m.id} src={m.uri} alt="" loading="lazy" className="h-9 w-9 rounded-full border-2 border-card object-cover" />)}
+              {memories.length > 2 && <span className="grid h-9 w-9 place-items-center rounded-full border-2 border-card bg-secondary text-[11px] font-bold text-primary">+{memories.length - 2}</span>}
             </div>
           </div>
         </div>
@@ -96,7 +101,7 @@ function HomePage() {
         <Link to="/cleanup" className="glass mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-3xl border border-border p-5 transition hover:border-primary">
           <div className="min-w-0">
             <h3 className="font-display text-xl font-bold">Today's 5-min cleanup</h3>
-            <p className="text-sm text-muted-foreground">{counts.ss} screenshots · {counts.groups} similar groups</p>
+            <p className="text-sm text-muted-foreground">{counts ? `${counts.ss} screenshots · ${counts.groups} similar groups` : "Checking your library…"}</p>
           </div>
           <ChevronRight className="h-6 w-6 shrink-0 text-muted-foreground" />
         </Link>

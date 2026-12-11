@@ -30,7 +30,7 @@ export async function setDailyReminder(enabled: boolean) {
     p.getScreenshots(100, { date: today, excludeIds: keptScreenshotIds() }),
     p.getSimilarGroups(30, today),
   ]);
-  const result = await bridge.scheduleReminder({ body: reminderBody(savingsEstimate(shots, groups), today), hour: 9, minute: 0 });
+  const result = await bridge.scheduleReminder({ body: reminderBody(savingsEstimate(shots, groups), today), hour: 18, minute: 0 });
   if (!result.enabled) {
     localStorage.removeItem(KEY);
     throw new Error("Notifications are off. Allow Memory Lane notifications in iPhone Settings, then try again.");

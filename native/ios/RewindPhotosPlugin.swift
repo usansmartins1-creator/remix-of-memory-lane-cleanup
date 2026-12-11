@@ -31,7 +31,7 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func scheduleReminder(_ call: CAPPluginCall) {
         guard let body = call.getString("body"), !body.isEmpty else { call.reject("Missing reminder text"); return }
-        let hour = call.getInt("hour") ?? 9
+        let hour = call.getInt("hour") ?? 18
         let minute = call.getInt("minute") ?? 0
         guard (0...23).contains(hour), (0...59).contains(minute) else { call.reject("Invalid reminder time"); return }
         let center = UNUserNotificationCenter.current()
@@ -264,6 +264,10 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
     private func size(_ asset: PHAsset, completion: @escaping (Int64) -> Void) {
         guard let resource = PHAssetResource.assetResources(for: asset).first(where: { $0.type == .photo || $0.type == .fullSizePhoto }) else {
             completion(0); return
+        }
+        // PhotoKit metadata gives the size instantly; downloading the file just to count bytes made loading slow.
+        if let known = (resource.value(forKey: "fileSize") as? NSNumber)?.int64Value, known > 0 {
+            completion(known); return
         }
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = true

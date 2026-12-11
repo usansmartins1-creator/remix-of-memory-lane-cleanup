@@ -30,7 +30,7 @@ export function DailyReminder() {
     finally { setBusy(false); }
   };
   return <section className="mt-6 border-y border-border py-5">
-    <div className="flex items-center gap-3"><Bell className="h-5 w-5 shrink-0 text-primary" /><div className="min-w-0 flex-1"><h2 className="font-semibold">Daily reminder</h2><p className="text-sm text-muted-foreground">9:00 AM · {enabled ? "On" : "Off"}</p></div><Button variant="outline" disabled={busy} onClick={toggle}>{busy ? "Saving…" : enabled ? "Turn off" : "Enable"}</Button></div>
+    <div className="flex items-center gap-3"><Bell className="h-5 w-5 shrink-0 text-primary" /><div className="min-w-0 flex-1"><h2 className="font-semibold">Daily reminder</h2><p className="text-sm text-muted-foreground">6:00 PM · {enabled ? "On" : "Off"}</p></div><Button variant="outline" disabled={busy} onClick={toggle}>{busy ? "Saving…" : enabled ? "Turn off" : "Enable"}</Button></div>
     {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
   </section>;
 }

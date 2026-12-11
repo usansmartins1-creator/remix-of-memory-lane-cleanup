@@ -41,6 +41,8 @@ export function Cleanup() {
   const [batch, setBatch] = useState(0);
   const [emptyBatch, setEmptyBatch] = useState(false);
   const reviewed = useRef(new Set<string>());
+  const pendingShots = useRef<PhotoAsset[]>([]);
+  const [shotsRemoved, setShotsRemoved] = useState({ count: 0, bytes: 0 });
   const busy = useRef(false);
 
   useEffect(() => {
@@ -64,7 +66,25 @@ export function Cleanup() {
     if (keep) {
       try { rememberScreenshot(asset.id); }
       catch { setError("This iPhone couldn't save your keep choice. It may appear again after you close Memory Lane."); }
-    } else setToDelete((items) => [...items, asset]);
+    } else { pendingShots.current.push(asset); setToDelete((items) => [...items, asset]); }
+  };
+
+  // Ask iOS to delete right after the last screenshot is swiped, not later on Finish.
+  const deckFinished = async () => {
+    setStep("screenshot-review");
+    const batchItems = pendingShots.current;
+    if (!batchItems.length || busy.current) return;
+    busy.current = true; setSaving(true); setError("");
+    try {
+      const res = await getPhotoProvider().deleteAssets(batchItems.map((a) => a.id));
+      if (res.deleted.length) record(res.deleted.length, res.freedBytes);
+      setShotsRemoved((s) => ({ count: s.count + res.deleted.length, bytes: s.bytes + res.freedBytes }));
+      const gone = new Set(batchItems.map((a) => a.id));
+      pendingShots.current = [];
+      setToDelete((items) => items.filter((a) => !gone.has(a.id)));
+    } catch (e: unknown) {
+      setError(e instanceof Error ? `${e.message} You can try again with Finish.` : "Screenshots weren't deleted. You can try again with Finish.");
+    } finally { setSaving(false); busy.current = false; }
   };
 
   const moreScreenshots = async (only = screenshotsOnly) => {
@@ -85,7 +105,8 @@ export function Cleanup() {
     try {
       const res = await getPhotoProvider().deleteAssets([...new Set(all.map((a) => a.id))]);
       if (res.deleted.length) record(res.deleted.length, res.freedBytes);
-      setResult({ count: res.deleted.length, bytes: res.freedBytes });
+      setResult({ count: res.deleted.length + shotsRemoved.count, bytes: res.freedBytes + shotsRemoved.bytes });
+      setShotsRemoved({ count: 0, bytes: 0 }); pendingShots.current = [];
       setToDelete([]); setStep("done");
       void refreshDailyReminder().catch(() => { setError("Cleanup is saved, but the daily reminder couldn't be refreshed. Open home to try again."); });
     } catch (e: unknown) {
@@ -120,11 +141,11 @@ export function Cleanup() {
       </header>
       {loading && <p role="status" className="py-8 text-muted-foreground">Loading your photos…</p>}
       {error && <div role="alert" className="mb-4 border-y border-border py-4"><p className="mb-3 text-sm text-destructive">{error}</p>{!shots.length && !groups.length && step !== "done" && <Button onClick={() => setAttempt((a) => a + 1)}>Try again</Button>}</div>}
-      {!loading && step === "screenshots" && shots.length > 0 && <SwipeDeck key={batch} items={shots} onDecide={decide} onEmpty={() => setStep("screenshot-review")} />}
+      {!loading && step === "screenshots" && shots.length > 0 && <SwipeDeck key={batch} items={shots} onDecide={decide} onEmpty={deckFinished} />}
       {!loading && step === "screenshot-review" && <div className="flex flex-1 flex-col items-center justify-center gap-5 py-10 text-center">
         <Check className="h-12 w-12 text-success" />
         <h2 className="font-display text-2xl font-bold">{emptyBatch ? "No more screenshots" : "Screenshots reviewed"}</h2>
-        <p className="text-sm text-muted-foreground">{toDelete.length} ready to remove</p>
+        <p className="text-sm text-muted-foreground">{saving ? "Removing…" : toDelete.length ? `${toDelete.length} ready to remove` : `${shotsRemoved.count} removed · ${formatBytes(shotsRemoved.bytes)}`}</p>
         <Button onClick={() => moreScreenshots()}>Clean more screenshots</Button>
         <Button variant="outline" disabled={saving} onClick={() => screenshotsOnly ? finish([]) : setStep("similar")}>{screenshotsOnly ? saving ? "Removing…" : "Finish screenshots" : "Continue with photo library"}</Button>
       </div>}
@@ -164,7 +185,8 @@ function SwipeDeck({ items, onDecide, onEmpty }: { items: PhotoAsset[]; onDecide
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const cur = items[idx];
 
-  useEffect(() => { if (items.length && idx >= items.length) onEmpty(); }, [idx, items.length, onEmpty]);
+  const emptied = useRef(false);
+  useEffect(() => { if (items.length && idx >= items.length && !emptied.current) { emptied.current = true; onEmpty(); } }, [idx, items.length, onEmpty]);
 
   const decide = (keep: boolean) => {
     if (!cur || deciding.current) return;
