@@ -6,7 +6,7 @@ import { currentStreak, formatBytes } from "@/lib/photos/metrics";
 import { useMetrics } from "@/lib/photos/use-metrics";
 import { Button } from "@/components/ui/button";
 import { DailyReminder } from "@/components/daily-reminder";
-import { keptScreenshotIds } from "@/lib/photos/cleanup-state";
+import { keptScreenshotIds, unreviewedGroups } from "@/lib/photos/cleanup-state";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -41,7 +41,7 @@ function HomePage() {
       .finally(() => { if (active) setLoading(false); });
     setCounts(null);
     Promise.all([p.getScreenshots(10, { date: new Date(), excludeIds: keptScreenshotIds() }), p.getSimilarGroups(30)])
-      .then(([s, g]) => { if (active) setCounts({ ss: s.length, groups: g.length }); })
+      .then(([s, g]) => { if (active) setCounts({ ss: s.length, groups: unreviewedGroups(g).length }); })
       .catch(() => { if (active) setCounts({ ss: 0, groups: 0 }); });
     return () => { active = false; };
   }, [attempt]);

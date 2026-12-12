@@ -17,6 +17,37 @@ export function rememberScreenshot(id: string) {
   localStorage.setItem(KEY, JSON.stringify([...new Set([...keptScreenshotIds(), id])]));
 }
 
+const GROUP_KEY = "rewind.reviewed-groups.v1";
+interface GroupReviewState { reviewed: string[]; pending: string[] }
+function groupReviewState(): GroupReviewState {
+  try {
+    const value = JSON.parse(localStorage.getItem(GROUP_KEY) ?? "{}");
+    const ids = (v: unknown): string[] => Array.isArray(v) ? v.filter((id): id is string => typeof id === "string") : [];
+    return { reviewed: ids(value?.reviewed), pending: ids(value?.pending) };
+  } catch { return { reviewed: [], pending: [] }; }
+}
+export const reviewedGroupIds = () => groupReviewState().reviewed;
+export const pendingGroupDeletionIds = () => groupReviewState().pending;
+
+/** Save decisions, not images. Unconfirmed deletions survive closing the app. */
+export function rememberGroup(group: SimilarGroup, kept: Set<string>) {
+  const state = groupReviewState();
+  localStorage.setItem(GROUP_KEY, JSON.stringify({
+    reviewed: [...new Set([...state.reviewed, ...group.assets.map((a) => a.id)])],
+    pending: [...new Set([...state.pending, ...group.assets.filter((a) => !kept.has(a.id)).map((a) => a.id)])],
+  }));
+}
+export function confirmGroupDeletions(deleted: string[]) {
+  const state = groupReviewState();
+  const gone = new Set(deleted);
+  localStorage.setItem(GROUP_KEY, JSON.stringify({ ...state, pending: state.pending.filter((id) => !gone.has(id)) }));
+}
+export function unreviewedGroups(groups: SimilarGroup[]): SimilarGroup[] {
+  const reviewed = new Set(reviewedGroupIds());
+  return groups.map((group) => ({ ...group, assets: group.assets.filter((a) => !reviewed.has(a.id)) }))
+    .filter((group) => group.assets.length > 1);
+}
+
 export function nextDays(day: Date, direction: 1 | -1): Date[] {
   return Array.from({ length: EXTRA_DAYS }, (_, i) => {
     const next = new Date(day);

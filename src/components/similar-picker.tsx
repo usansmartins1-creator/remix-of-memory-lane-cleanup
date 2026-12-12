@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { formatBytes } from "@/lib/photos/metrics";
 import type { PhotoAsset, SimilarGroup } from "@/lib/photos/types";
 
-export function SimilarPicker({ groups, onDone, saving }: { groups: SimilarGroup[]; onDone: (del: PhotoAsset[]) => void; saving: boolean }) {
+export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: SimilarGroup[]; onDone: (del: PhotoAsset[]) => void; saving: boolean; onReview?: (group: SimilarGroup, kept: Set<string>) => boolean }) {
   const [g, setG] = useState(0);
   const [keep, setKeep] = useState<Record<string, Set<string>>>({});
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
@@ -21,6 +21,7 @@ export function SimilarPicker({ groups, onDone, saving }: { groups: SimilarGroup
     setKeep({ ...keep, [group.id]: next });
   };
   const next = () => {
+    if (onReview && !onReview(group, sel)) return;
     if (g < groups.length - 1) { setPreviewIndex(null); setG(g + 1); return; }
     onDone(groups.flatMap((gr) => gr.assets.filter((a) => !keep[gr.id]?.has(a.id))));
   };

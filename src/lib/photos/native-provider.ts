@@ -1,11 +1,12 @@
 import { registerPlugin } from "@capacitor/core";
 import type { PhotoAsset, PhotoLibraryProvider, SimilarGroup, SimilarScanDiagnostics, SimilarScanResult } from "./types";
+import { reviewedGroupIds, unreviewedGroups } from "./cleanup-state";
 
 export interface NativePhotosBridge {
   requestPermission(): Promise<{ status: "authorized" | "limited" | "denied" }>;
   getOnThisDay(options: { date: string }): Promise<{ assets: PhotoAsset[] }>;
   getScreenshots(options: { limit: number; excludeIds?: string[]; date?: string }): Promise<{ assets: PhotoAsset[] }>;
-  getSimilarGroups(options: { limit: number; date: string }): Promise<{ groups: SimilarGroup[]; diagnostics?: SimilarScanDiagnostics }>;
+  getSimilarGroups(options: { limit: number; date: string; excludeIds?: string[] }): Promise<{ groups: SimilarGroup[]; diagnostics?: SimilarScanDiagnostics }>;
   deleteAssets(options: { ids: string[] }): Promise<{ deleted: string[]; freedBytes: number }>;
 }
 
@@ -49,8 +50,9 @@ export class NativePhotoProvider implements PhotoLibraryProvider {
   }
   async getSimilarScan(limit: number, date = new Date()): Promise<SimilarScanResult> {
     await this.requirePermission();
-    const result = await this.bridge.getSimilarGroups({ limit, date: localDate(date) });
-    return { groups: result.groups, diagnostics: result.diagnostics ?? null };
+    const excluded = reviewedGroupIds();
+    const result = await this.bridge.getSimilarGroups({ limit, date: localDate(date), ...(excluded.length ? { excludeIds: excluded } : {}) });
+    return { groups: unreviewedGroups(result.groups), diagnostics: result.diagnostics ?? null };
   }
   async getSimilarGroups(limit: number, date = new Date()) {
     return (await this.getSimilarScan(limit, date)).groups;

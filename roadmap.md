@@ -54,3 +54,10 @@
 - [x] Remove the dated line above the "Memories to keep" group list.
 - [x] Restyle the "Group 1 of 5" line as a progress bar and verify on the cleanup screen.
 - [x] Move "Pick up to 3 images to keep" to a larger subheading under "Memories to keep" and verify.
+
+# Remembered reviews and cleanup entry
+- [ ] Persist reviewed group IDs and pending deletion choices, excluding reviewed photos on all scan paths.
+- [ ] Make Cleanup a choice screen with separate group-photo and screenshot sessions.
+- [ ] Shorten 6 PM reminders and suppress delivery on any day the app is visited.
+- [ ] Test decisions, cancellation recovery, entry choices, and reminder scheduling; verify browser flows.
+- [ ] Verify compiled notification lifecycle on iPhone. Blocked: external Xcode wrapper and device unavailable.

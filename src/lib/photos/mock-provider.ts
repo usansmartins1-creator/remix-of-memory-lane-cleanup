@@ -1,5 +1,5 @@
 import type { PhotoAsset, PhotoLibraryProvider, SimilarGroup } from "./types";
-import { onThisDay, sameDay, similarDays } from "./cleanup-state";
+import { onThisDay, sameDay, similarDays, reviewedGroupIds } from "./cleanup-state";
 
 const CAMERAS = ["iPhone 15 Pro", "Pixel 8", "Fujifilm X-T4", "Sony A7 III", "iPhone 12"];
 const PLACES = ["Lisbon, PT", "Brooklyn, NY", "Kyoto, JP", "Big Sur, CA", "Reykjavík, IS", "Mexico City, MX", "Amalfi, IT"];
@@ -85,7 +85,8 @@ export class MockPhotoProvider implements PhotoLibraryProvider {
   }
   async getSimilarGroups(limit: number, date = new Date()): Promise<SimilarGroup[]> {
     const map = new Map<string, PhotoAsset[]>();
-    for (const a of this.assets) if (a.kind === "photo" && a.burstId && onThisDay(new Date(a.takenAt), date)) map.set(a.burstId, [...(map.get(a.burstId) ?? []), a]);
+    const excluded = new Set(reviewedGroupIds());
+    for (const a of this.assets) if (!excluded.has(a.id) && a.kind === "photo" && a.burstId && onThisDay(new Date(a.takenAt), date)) map.set(a.burstId, [...(map.get(a.burstId) ?? []), a]);
     const groups = [...map].map(([id, assets]) => ({ id, assets }));
     return similarDays(groups).flatMap((day) => day.groups.slice(0, Math.max(0, limit)));
   }
