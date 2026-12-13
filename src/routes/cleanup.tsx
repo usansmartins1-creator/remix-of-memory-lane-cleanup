@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Heart, Trash2, Flame, HardDrive } from "lucide-react";
+import { ArrowLeft, Check, Heart, Trash2, Flame, HardDrive, Layers, Images, ChevronRight } from "lucide-react";
 import { getPhotoProvider, scanSimilarPhotos, type PhotoAsset, type SimilarGroup, type SimilarScanDiagnostics } from "@/lib/photos/service";
 import { formatBytes } from "@/lib/photos/metrics";
 import { useMetrics } from "@/lib/photos/use-metrics";
 import { Button } from "@/components/ui/button";
-import { EXTRA_SCREENSHOTS, keptScreenshotIds, nextDays, rememberScreenshot, similarDays } from "@/lib/photos/cleanup-state";
+import { EXTRA_SCREENSHOTS, keptScreenshotIds, nextDays, rememberScreenshot, similarDays, rememberGroup, pendingGroupDeletionIds, confirmGroupDeletions } from "@/lib/photos/cleanup-state";
 import { refreshDailyReminder } from "@/lib/photos/reminders";
 import { SimilarPicker } from "@/components/similar-picker";
 
@@ -21,17 +21,18 @@ export const Route = createFileRoute("/cleanup")({
   component: Cleanup,
 });
 
-type Step = "screenshots" | "screenshot-review" | "similar" | "done";
+type Step = "choose" | "screenshots" | "screenshot-review" | "similar" | "done";
 
 export function Cleanup() {
   const { metrics, record } = useMetrics();
-  const [step, setStep] = useState<Step>("screenshots");
+  const [step, setStep] = useState<Step>("choose");
+  const [choice, setChoice] = useState<"screenshots" | "similar" | null>(null);
   const [shots, setShots] = useState<PhotoAsset[]>([]);
   const [groups, setGroups] = useState<SimilarGroup[]>([]);
   const [scanDiagnostics, setScanDiagnostics] = useState<SimilarScanDiagnostics | null>(null);
   const [toDelete, setToDelete] = useState<PhotoAsset[]>([]);
   const [result, setResult] = useState<{ count: number; bytes: number } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -46,20 +47,31 @@ export function Cleanup() {
   const busy = useRef(false);
 
   useEffect(() => {
+    if (!choice) return;
     const p = getPhotoProvider();
     let active = true;
     const today = new Date();
     setDay(today); setLoading(true); setError("");
-    Promise.all([p.getScreenshots(10, { date: today, excludeIds: keptScreenshotIds() }), scanSimilarPhotos(p, 30, today)])
-      .then(([s, scan]) => { if (active) {
-        const days = similarDays(scan.groups);
-        setShots(s); setGroups(days.flatMap((entry) => entry.groups));
-        setScanDiagnostics(scan.diagnostics); setStep(s.length ? "screenshots" : "similar");
-      } })
+    setScreenshotsOnly(choice === "screenshots");
+    const load = async () => {
+      if (choice === "screenshots") {
+        const s = await p.getScreenshots(10, { date: today, excludeIds: keptScreenshotIds() });
+        if (active) { setShots(s); setEmptyBatch(!s.length); setStep(s.length ? "screenshots" : "screenshot-review"); }
+      } else {
+        const scan = await scanSimilarPhotos(p, 30, today);
+        if (active) { setGroups(similarDays(scan.groups).flatMap((entry) => entry.groups)); setScanDiagnostics(scan.diagnostics); setStep("similar"); }
+      }
+    };
+    void load()
       .catch((e: unknown) => { if (active) setError(e instanceof Error ? e.message : "Your photos couldn't be loaded."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [attempt]);
+  }, [attempt, choice]);
+
+  const reviewGroup = (group: SimilarGroup, kept: Set<string>) => {
+    try { rememberGroup(group, kept); return true; }
+    catch { setError("Your choices couldn't be saved. Please try again before continuing."); return false; }
+  };
 
   const decide = (asset: PhotoAsset, keep: boolean) => {
     reviewed.current.add(asset.id);
@@ -79,8 +91,8 @@ export function Cleanup() {
       const res = await getPhotoProvider().deleteAssets(batchItems.map((a) => a.id));
       if (res.deleted.length) record(res.deleted.length, res.freedBytes);
       setShotsRemoved((s) => ({ count: s.count + res.deleted.length, bytes: s.bytes + res.freedBytes }));
-      const gone = new Set(batchItems.map((a) => a.id));
-      pendingShots.current = [];
+      const gone = new Set(res.deleted);
+      pendingShots.current = batchItems.filter((a) => !gone.has(a.id));
       setToDelete((items) => items.filter((a) => !gone.has(a.id)));
     } catch (e: unknown) {
       setError(e instanceof Error ? `${e.message} You can try again with Finish.` : "Screenshots weren't deleted. You can try again with Finish.");
@@ -103,8 +115,17 @@ export function Cleanup() {
     busy.current = true; setSaving(true); setError("");
     const all = [...toDelete, ...extra];
     try {
-      const res = await getPhotoProvider().deleteAssets([...new Set(all.map((a) => a.id))]);
+      const ids = [...new Set([...all.map((a) => a.id), ...(!screenshotsOnly ? pendingGroupDeletionIds() : [])])];
+      const res = await getPhotoProvider().deleteAssets(ids);
       if (res.deleted.length) record(res.deleted.length, res.freedBytes);
+      if (!screenshotsOnly) confirmGroupDeletions(res.deleted);
+      const gone = new Set(res.deleted);
+      if (ids.some((id) => !gone.has(id))) {
+        setShotsRemoved((s) => ({ count: s.count + res.deleted.length, bytes: s.bytes + res.freedBytes }));
+        setToDelete((items) => items.filter((a) => !gone.has(a.id)));
+        setError("Some photos weren't removed. Your choices are saved; try finishing again.");
+        return;
+      }
       setResult({ count: res.deleted.length + shotsRemoved.count, bytes: res.freedBytes + shotsRemoved.bytes });
       setShotsRemoved({ count: 0, bytes: 0 }); pendingShots.current = [];
       setToDelete([]); setStep("done");
@@ -135,11 +156,22 @@ export function Cleanup() {
       <header className="mb-4 flex items-center gap-3">
         <Link to="/" aria-label="Back" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-card"><ArrowLeft className="h-5 w-5" /></Link>
         <div className="min-w-0 flex-1">
-          <p className="text-xs uppercase tracking-widest text-primary">{dateLabel}</p>
-          <h1 className="font-display text-2xl font-bold">{step === "screenshots" || step === "screenshot-review" ? "Screenshots" : step === "similar" ? "Memories to keep" : "Cleanup complete"}</h1>
+          <p className="text-xs uppercase tracking-widest text-primary">{step === "choose" ? "Make room for new memories" : dateLabel}</p>
+          <h1 className="font-display text-2xl font-bold">{step === "choose" ? "Cleanup tasks" : step === "screenshots" || step === "screenshot-review" ? "Screenshots" : step === "similar" ? "Memories to keep" : "Cleanup complete"}</h1>
         </div>
       </header>
       {loading && <p role="status" className="py-8 text-muted-foreground">Loading your photos…</p>}
+      {!loading && step === "choose" && <section className="flex flex-col gap-4 py-6">
+        <p className="mb-2 text-muted-foreground">What would you like to clean up?</p>
+        <button onClick={() => setChoice("similar")} className="glow-card flex items-center gap-4 rounded-3xl p-5 text-left transition active:scale-[0.98]">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"><Layers /></span>
+          <span className="min-w-0 flex-1"><span className="block font-display text-xl font-bold">Group photos</span><span className="mt-1 block text-sm text-muted-foreground">Keep your favorites from similar photos across the years.</span></span><ChevronRight className="h-5 w-5 shrink-0 text-primary" />
+        </button>
+        <button onClick={() => setChoice("screenshots")} className="glass flex items-center gap-4 rounded-3xl border border-border p-5 text-left transition active:scale-[0.98]">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-secondary text-primary"><Images /></span>
+          <span className="min-w-0 flex-1"><span className="block font-display text-xl font-bold">Screenshots</span><span className="mt-1 block text-sm text-muted-foreground">Swipe to keep or delete, starting with today's.</span></span><ChevronRight className="h-5 w-5 shrink-0 text-primary" />
+        </button>
+      </section>}
       {error && <div role="alert" className="mb-4 border-y border-border py-4"><p className="mb-3 text-sm text-destructive">{error}</p>{!shots.length && !groups.length && step !== "done" && <Button onClick={() => setAttempt((a) => a + 1)}>Try again</Button>}</div>}
       {!loading && step === "screenshots" && shots.length > 0 && <SwipeDeck key={batch} items={shots} onDecide={decide} onEmpty={deckFinished} />}
       {!loading && step === "screenshot-review" && <div className="flex flex-1 flex-col items-center justify-center gap-5 py-10 text-center">
@@ -147,7 +179,7 @@ export function Cleanup() {
         <h2 className="font-display text-2xl font-bold">{emptyBatch ? "No more screenshots" : "Screenshots reviewed"}</h2>
         <p className="text-sm text-muted-foreground">{saving ? "Removing…" : toDelete.length ? `${toDelete.length} ready to remove` : `${shotsRemoved.count} removed · ${formatBytes(shotsRemoved.bytes)}`}</p>
         <Button onClick={() => moreScreenshots()}>Clean more screenshots</Button>
-        <Button variant="outline" disabled={saving} onClick={() => screenshotsOnly ? finish([]) : setStep("similar")}>{screenshotsOnly ? saving ? "Removing…" : "Finish screenshots" : "Continue with photo library"}</Button>
+        <Button variant="outline" disabled={saving} onClick={() => finish([])}>{saving ? "Removing…" : "Finish screenshots"}</Button>
       </div>}
       {!loading && step === "similar" && (groups.length ? <SimilarPicker key={groups[0]?.id} groups={groups} saving={saving} onDone={finish} /> : !error && <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 text-center"><h2 className="font-display text-2xl font-bold">No similar photos on this day</h2><p className="text-sm text-muted-foreground">{toDelete.length ? `${toDelete.length} screenshots ready to remove` : scanDiagnostics ? similarEmptyCopy(scanDiagnostics) : "Nothing to clean up on this date across the years."}</p>{scanDiagnostics && <p className="text-xs text-muted-foreground">Across years · Scan: {scanDiagnostics.assetCount} photos · {scanDiagnostics.comparisons} comparisons{scanDiagnostics.nearestDistance === null ? "" : ` · Closest ${scanDiagnostics.nearestDistance.toFixed(1)} (matches at ${scanDiagnostics.threshold.toFixed(1)} or below)`}</p>}<Button disabled={saving} onClick={() => finish([])}>{saving ? "Removing…" : "Finish this day"}</Button></div>)}
       {!loading && step === "similar" && !groups.length && error && <Button disabled={saving} onClick={() => finish([])}>Retry cleanup</Button>}
