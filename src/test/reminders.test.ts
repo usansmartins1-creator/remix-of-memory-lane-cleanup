@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { reminderEnabled, setDailyReminder } from "@/lib/photos/reminders";
+import { reminderBody, reminderEnabled, setDailyReminder } from "@/lib/photos/reminders";
 import { keptScreenshotIds } from "@/lib/photos/cleanup-state";
 
 const api = vi.hoisted(() => ({
@@ -17,10 +17,14 @@ describe("daily iPhone reminders", () => {
 
   it("schedules the daily reminder for 6 PM using a fresh local scan", async () => {
     await setDailyReminder(true);
-    expect(api.scheduleReminder).toHaveBeenCalledWith({ hour: 18, minute: 0, body: expect.any(String) });
+    expect(api.scheduleReminder).toHaveBeenCalledWith({ hour: 18, minute: 0, skipToday: true, days: 14, body: expect.any(String) });
     expect(api.getScreenshots).toHaveBeenCalledWith(100, { date: expect.any(Date), excludeIds: keptScreenshotIds() });
     expect(api.getSimilarGroups).toHaveBeenCalledWith(30, expect.any(Date));
     expect(reminderEnabled()).toBe(true);
+  });
+
+  it("invites the user to today's memories with the storage they can save", () => {
+    expect(reminderBody(5 * 1024 * 1024)).toBe("Today's memories are waiting. Clean up and free up to " + "5.0 MB.");
   });
 
   it("does not mark reminders enabled if notification permission is denied", async () => {

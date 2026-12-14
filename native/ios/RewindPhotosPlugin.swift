@@ -39,22 +39,45 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
             guard error == nil else { call.reject("Notification permission couldn't be checked", nil, error); return }
             guard granted else { call.resolve(["enabled": false]); return }
             let content = UNMutableNotificationContent()
-            content.title = "Your daily Rewind"
+            content.title = "Memory Lane"
             content.body = body
             content.sound = .default
-            let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: hour, minute: minute), repeats: true)
-            // A stable identifier replaces the previous estimate instead of stacking alerts.
-            let request = UNNotificationRequest(identifier: "rewind.daily", content: content, trigger: trigger)
-            center.add(request) { error in
-                if let error = error { call.reject("The daily reminder couldn't be saved", nil, error) }
-                else { call.resolve(["enabled": true]) }
+            let skipToday = call.getBool("skipToday") ?? false
+            let days = max(1, min(call.getInt("days") ?? 14, 60))
+            center.getPendingNotificationRequests { pending in
+                center.removePendingNotificationRequests(withIdentifiers: ["rewind.daily"] + pending.map(\.identifier).filter { $0.hasPrefix("rewind.daily.") })
+                // One-shot alerts for future days; opening the app reschedules from tomorrow, so visited days get none.
+                let calendar = Calendar.current
+                let work = DispatchGroup()
+                let lock = NSLock()
+                var failure: Error?
+                let first = skipToday ? 1 : 0
+                for offset in first..<(first + days) {
+                    guard let day = calendar.date(byAdding: .day, value: offset, to: Date()) else { continue }
+                    var parts = calendar.dateComponents([.year, .month, .day], from: day)
+                    parts.hour = hour; parts.minute = minute
+                    guard let fire = calendar.date(from: parts), fire > Date() else { continue }
+                    let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+                    work.enter()
+                    center.add(UNNotificationRequest(identifier: "rewind.daily.\(offset)", content: content, trigger: trigger)) { error in
+                        if let error = error { lock.lock(); failure = error; lock.unlock() }
+                        work.leave()
+                    }
+                }
+                work.notify(queue: .main) {
+                    if let failure = failure { call.reject("The daily reminder couldn't be saved", nil, failure) }
+                    else { call.resolve(["enabled": true]) }
+                }
             }
         }
     }
 
     @objc func cancelReminder(_ call: CAPPluginCall) {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["rewind.daily"])
-        call.resolve()
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { pending in
+            center.removePendingNotificationRequests(withIdentifiers: ["rewind.daily"] + pending.map(\.identifier).filter { $0.hasPrefix("rewind.daily.") })
+            call.resolve()
+        }
     }
 
     @objc func requestPermission(_ call: CAPPluginCall) {
@@ -130,6 +153,7 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
         guard authorized(call) else { return }
         guard let day = requestedDay(call) else { call.reject("Invalid date"); return }
         let limit = max(0, min(call.getInt("limit") ?? 3, 30))
+        let reviewed = Set(call.getArray("excludeIds", String.self) ?? [])
         guard limit > 0 else { call.resolve(["groups": []]); return }
         Self.similarityQueue.async {
             let calendar = Calendar.current
@@ -138,7 +162,7 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
             options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
             var candidates: [PHAsset] = []
             PHAsset.fetchAssets(with: .image, options: options).enumerateObjects { asset, _, _ in
-                guard let created = asset.creationDate, !asset.mediaSubtypes.contains(.photoScreenshot),
+                guard let created = asset.creationDate, !asset.mediaSubtypes.contains(.photoScreenshot), !reviewed.contains(asset.localIdentifier),
                       SimilarPhotoGrouping.onThisDay(created, selected: day, calendar: calendar) else { return }
                 candidates.append(asset)
             }

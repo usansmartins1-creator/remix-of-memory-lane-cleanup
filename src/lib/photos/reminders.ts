@@ -1,20 +1,21 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { formatBytes } from "./metrics";
-import { keptScreenshotIds, savingsEstimate } from "./cleanup-state";
+import { keptScreenshotIds, savingsEstimate, unreviewedGroups } from "./cleanup-state";
 import { getPhotoProvider } from "./service";
 
 const KEY = "rewind.reminder.v1";
 interface ReminderBridge {
-  scheduleReminder(options: { body: string; hour: number; minute: number }): Promise<{ enabled: boolean }>;
+  scheduleReminder(options: { body: string; hour: number; minute: number; skipToday: boolean; days: number }): Promise<{ enabled: boolean }>;
   cancelReminder(): Promise<void>;
 }
 const bridge = registerPlugin<ReminderBridge>("RewindPhotos");
 export const reminderEnabled = () => localStorage.getItem(KEY) === "on";
 export const nativeRemindersSupported = () => Capacitor.isNativePlatform();
 
-export function reminderBody(bytes: number, scannedAt: Date) {
-  const date = scannedAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  return `Time for today's cleanup. Up to ${formatBytes(bytes)} to review, estimated from your ${date} scan. Open Memory Lane for today's total.`;
+export function reminderBody(bytes: number) {
+  return bytes > 0
+    ? `Today's memories are waiting. Clean up and free up to ${formatBytes(bytes)}.`
+    : "Today's memories are waiting. Take a quick look in Memory Lane.";
 }
 
 export async function setDailyReminder(enabled: boolean) {
@@ -28,9 +29,9 @@ export async function setDailyReminder(enabled: boolean) {
   const today = new Date();
   const [shots, groups] = await Promise.all([
     p.getScreenshots(100, { date: today, excludeIds: keptScreenshotIds() }),
-    p.getSimilarGroups(30, today),
+    p.getSimilarGroups(30, today).then(unreviewedGroups),
   ]);
-  const result = await bridge.scheduleReminder({ body: reminderBody(savingsEstimate(shots, groups), today), hour: 18, minute: 0 });
+  const result = await bridge.scheduleReminder({ body: reminderBody(savingsEstimate(shots, groups)), hour: 18, minute: 0, skipToday: true, days: 14 });
   if (!result.enabled) {
     localStorage.removeItem(KEY);
     throw new Error("Notifications are off. Allow Memory Lane notifications in iPhone Settings, then try again.");
@@ -39,6 +40,7 @@ export async function setDailyReminder(enabled: boolean) {
   return true;
 }
 
+/** Opening any screen counts as today's visit: reschedule from tomorrow. */
 export async function refreshDailyReminder() {
   if (nativeRemindersSupported() && reminderEnabled()) await setDailyReminder(true);
 }

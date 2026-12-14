@@ -41,6 +41,8 @@ use the editor.
 - Day continuations use an explicit queue and a success-screen checkpoint after each day; never start the next scan automatically.
 - Flatten date-isolated `similarDays` groups into one cleanup session across years, with a single completion checkpoint per selected month/day and a separate calendar anchor for five-day continuations; this avoids year-by-year interruptions without mixing photos across dates.
 - Keep grid and enlarged-preview selections in `SimilarPicker`'s shared state, allowing any number of keeps per group (zero to all); this makes both views produce identical deletion decisions.
-- Schedule opt-in iOS reminders (6 PM local) through the existing native bridge, using dated local scan estimates; iOS background execution cannot guarantee a fresh daily scan and private photos must not be uploaded for reminders.
+- Schedule opt-in iOS reminders (6 PM local) as one-shot notifications from tomorrow, rescheduled by any app visit in `__root.tsx` so visited days get none, through the existing native bridge, using dated local scan estimates; iOS background execution cannot guarantee a fresh daily scan and private photos must not be uploaded for reminders.
 - Keep reel audio lifecycle in `use-reel-audio.ts`: unlock sound in the user's click, fade through Web Audio, and stop on pause, completion, or unmount; serve the bundled clips from local `public/music` paths on every origin so native playback never depends on a remote asset host.
 - Global pastel glow look lives in `glow-card`/`glass` utilities in styles.css; reuse them instead of per-screen gradients.
+- Store reviewed group-photo IDs and unconfirmed deletion IDs in `cleanup-state.ts`, filtering in providers and `scanSimilarPhotos`; reviewed photos never reappear and cancelled deletions can be finished later.
+- `/cleanup` opens on a choice between group photos and screenshots; never auto-start either flow.

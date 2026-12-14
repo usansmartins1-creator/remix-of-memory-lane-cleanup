@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { refreshDailyReminder } from "../lib/photos/reminders";
 
 function NotFoundComponent() {
   return (
@@ -121,6 +122,13 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // Any visit skips today's reminder, whichever screen opens first.
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState !== "hidden") void refreshDailyReminder().catch(() => {}); };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
