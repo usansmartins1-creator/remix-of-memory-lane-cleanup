@@ -34,7 +34,7 @@ export function rememberGroup(group: SimilarGroup, kept: Set<string>) {
   const state = groupReviewState();
   localStorage.setItem(GROUP_KEY, JSON.stringify({
     reviewed: [...new Set([...state.reviewed, ...group.assets.map((a) => a.id)])],
-    pending: [...new Set([...state.pending, ...group.assets.filter((a) => !kept.has(a.id)).map((a) => a.id)])],
+    pending: [...new Set([...state.pending, ...group.assets.filter((a) => !kept.has(a.id) && !state.reviewed.includes(a.id)).map((a) => a.id)])],
   }));
 }
 export function confirmGroupDeletions(deleted: string[]) {

@@ -13,7 +13,7 @@ function bridge(status: "authorized" | "limited" | "denied" = "authorized"): Nat
 }
 
 describe("native photo access", () => {
-  beforeEach(() => { vi.restoreAllMocks(); vi.resetModules(); });
+  beforeEach(() => { localStorage.clear(); vi.restoreAllMocks(); vi.resetModules(); });
 
   it("selects the iPhone library rather than dummy data on native platforms", async () => {
     vi.spyOn(Capacitor, "isNativePlatform").mockReturnValue(true);
@@ -50,6 +50,14 @@ describe("native photo access", () => {
     const api = bridge();
     await new NativePhotoProvider(api).getSimilarGroups(30, new Date(2026, 10, 27));
     expect(api.getSimilarGroups).toHaveBeenCalledWith({ limit: 30, date: "2026-11-27" });
+  });
+
+  it("passes reviewed group IDs into the native scan before its group limit", async () => {
+    const { rememberGroup } = await import("@/lib/photos/cleanup-state");
+    rememberGroup({ id: "old", assets: ["reviewed-a", "reviewed-b"].map((id) => ({ id, uri: "", kind: "photo", takenAt: new Date().toISOString(), sizeBytes: 1, width: 1, height: 1 })) }, new Set(["reviewed-a", "reviewed-b"]));
+    const api = bridge();
+    await new NativePhotoProvider(api).getSimilarGroups(1, new Date(2026, 11, 12));
+    expect(api.getSimilarGroups).toHaveBeenCalledWith({ date: "2026-12-12", limit: 1, excludeIds: ["reviewed-a", "reviewed-b"] });
   });
 
   it("preserves native diagnostics when a day has no matching groups", async () => {

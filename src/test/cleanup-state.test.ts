@@ -100,3 +100,41 @@ describe("extended cleanup rules", () => {
     expect(musicSource(49)).toBe("/music/memory-50.mp3");
   });
 });
+describe("remembered group photos", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("never offers reviewed photos again, even before a deletion is confirmed", async () => {
+    const { rememberGroup, reviewedGroupIds, pendingGroupDeletionIds, confirmGroupDeletions } = await import("@/lib/photos/cleanup-state");
+    const p = new MockPhotoProvider();
+    const group = (await p.getSimilarGroups(30))[0]!;
+    rememberGroup(group, new Set([group.assets[0]!.id]));
+    expect(reviewedGroupIds()).toEqual(group.assets.map((a) => a.id));
+    expect(pendingGroupDeletionIds()).toEqual(group.assets.slice(1).map((a) => a.id));
+    const reopened = await new MockPhotoProvider().getSimilarGroups(30);
+    expect(reopened.flatMap((g) => g.assets).some((a) => group.assets.some((b) => a.id === b.id))).toBe(false);
+    confirmGroupDeletions([group.assets[1]!.id]);
+    expect(pendingGroupDeletionIds()).toEqual(group.assets.slice(2).map((a) => a.id));
+    // Retrying the same group must not enqueue a photo that was already deleted.
+    rememberGroup(group, new Set([group.assets[0]!.id]));
+    expect(pendingGroupDeletionIds()).not.toContain(group.assets[1]!.id);
+  });
+
+  it("remembers all-kept groups without creating a deletion request", async () => {
+    const { rememberGroup, pendingGroupDeletionIds } = await import("@/lib/photos/cleanup-state");
+    const p = new MockPhotoProvider();
+    const group = (await p.getSimilarGroups(30))[0]!;
+    rememberGroup(group, new Set(group.assets.map((a) => a.id)));
+    expect(pendingGroupDeletionIds()).toEqual([]);
+    expect((await p.getSimilarGroups(30)).some((g) => g.id === group.id)).toBe(false);
+  });
+
+  it("excludes remembered groups before the per-day limit so new groups are not hidden", async () => {
+    const { rememberGroup } = await import("@/lib/photos/cleanup-state");
+    const p = new MockPhotoProvider();
+    const first = (await p.getSimilarGroups(1))[0]!;
+    rememberGroup(first, new Set(first.assets.map((a) => a.id)));
+    const next = (await p.getSimilarGroups(1))[0]!;
+    expect(next.id).not.toBe(first.id);
+    expect(next.assets.length).toBeGreaterThan(1);
+  });
+});

@@ -20,10 +20,39 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getSimilarGroups", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deleteAssets", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "scheduleReminder", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "cancelReminder", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "cancelReminder", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "recordAppVisit", returnType: CAPPluginReturnPromise)
     ]
 
+    private var foregroundObserver: NSObjectProtocol?
+
+    private func reminderIdentifier(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return "rewind.daily.\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
+    }
+
+    private func markVisited() {
+        // Native cancellation also covers slow, offline, or failed web-page loads.
+        let center = UNUserNotificationCenter.current()
+        let today = reminderIdentifier(Date())
+        center.removePendingNotificationRequests(withIdentifiers: ["rewind.daily", today])
+        center.removeDeliveredNotifications(withIdentifiers: ["rewind.daily", today])
+    }
+
+    @objc func recordAppVisit(_ call: CAPPluginCall) {
+        markVisited()
+        call.resolve()
+    }
+
+    deinit {
+        if let observer = foregroundObserver { NotificationCenter.default.removeObserver(observer) }
+    }
+
     public override func load() {
+        markVisited()
+        foregroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.markVisited()
+        }
         // WKWebView music should remain audible with the iPhone silent switch on.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
@@ -43,7 +72,7 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
             content.body = body
             content.sound = .default
             let skipToday = call.getBool("skipToday") ?? false
-            let days = max(1, min(call.getInt("days") ?? 14, 60))
+            let days = max(1, min(call.getInt("days") ?? 60, 60))
             center.getPendingNotificationRequests { pending in
                 center.removePendingNotificationRequests(withIdentifiers: ["rewind.daily"] + pending.map(\.identifier).filter { $0.hasPrefix("rewind.daily.") })
                 // One-shot alerts for future days; opening the app reschedules from tomorrow, so visited days get none.
@@ -59,7 +88,7 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
                     guard let fire = calendar.date(from: parts), fire > Date() else { continue }
                     let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
                     work.enter()
-                    center.add(UNNotificationRequest(identifier: "rewind.daily.\(offset)", content: content, trigger: trigger)) { error in
+                    center.add(UNNotificationRequest(identifier: self.reminderIdentifier(day), content: content, trigger: trigger)) { error in
                         if let error = error { lock.lock(); failure = error; lock.unlock() }
                         work.leave()
                     }

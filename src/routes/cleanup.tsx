@@ -113,7 +113,7 @@ export function Cleanup() {
   const finish = async (extra: PhotoAsset[]) => {
     if (busy.current) return;
     busy.current = true; setSaving(true); setError("");
-    const all = [...toDelete, ...extra];
+    const all = [...toDelete, ...(screenshotsOnly ? extra : [])];
     try {
       const ids = [...new Set([...all.map((a) => a.id), ...(!screenshotsOnly ? pendingGroupDeletionIds() : [])])];
       const res = await getPhotoProvider().deleteAssets(ids);
@@ -192,8 +192,9 @@ export function Cleanup() {
           <div className="rounded-2xl bg-card p-4"><HardDrive className="mx-auto h-5 w-5 text-primary" /><p className="mt-1 font-display text-2xl font-bold">{formatBytes(metrics.freedBytes)}</p><p className="text-xs text-muted-foreground">removed all-time</p></div>
         </div>
         <div className="mt-7 flex w-full flex-col gap-3">
-          {remainingDays.length > 0 ? <><p className="text-sm text-muted-foreground">{remainingDays.length} days left · Next: {remainingDays[0]?.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p><Button onClick={() => startDay(remainingDays)}>Continue to next day</Button></> : day && <><Button onClick={() => startDay(nextDays(day, -1))}>Clean 5 days before</Button><Button variant="outline" onClick={() => startDay(nextDays(day, 1))}>Clean 5 days ahead</Button></>}
-          <Button variant="outline" onClick={() => moreScreenshots(true)}>Clean more screenshots</Button>
+          {remainingDays.length > 0 ? <><p className="text-sm text-muted-foreground">{remainingDays.length} days left · Next: {remainingDays[0]?.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p><Button onClick={() => startDay(remainingDays)}>Continue to next day</Button></> : day && !screenshotsOnly && <><Button onClick={() => startDay(nextDays(day, -1))}>Clean 5 days before</Button><Button variant="outline" onClick={() => startDay(nextDays(day, 1))}>Clean 5 days ahead</Button></>}
+          {screenshotsOnly && <Button variant="outline" onClick={() => moreScreenshots(true)}>Clean more screenshots</Button>}
+          <Button variant="outline" onClick={() => { setChoice(null); setStep("choose"); setGroups([]); setShots([]); setError(""); setRemainingDays([]); setResult(null); }}>Choose another task</Button>
         </div>
         <Link to="/" className="mt-7 text-sm font-semibold text-primary">Back home</Link>
       </div>}

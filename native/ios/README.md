@@ -53,7 +53,7 @@ until the plugin is compiled and tested on a device.
   matching years in one session, newest first, with one final success screen.
   Success offers five days before or ahead of the selected calendar-date anchor,
   requiring Continue after every completed month/day session (not after each year).
-  Users may keep zero to three photos per group; zero keeps marks the entire group
+  Users may keep any number of photos per group; zero keeps marks the entire group
   for deletion. Each grid photo has an enlarge control; the full-screen preview
   supports previous/next navigation and the same keep choices as the grid.
   Matching runs on-device; no images or features are uploaded. PhotoKit may
@@ -143,20 +143,45 @@ autoplay policy: audible playback still starts from the sound-button gesture.
 Verify sound offline with the silent switch on/off, mute/unmute, pause/resume,
 reel completion, and close.
 
-The home screen offers an opt-in **6 PM local time** reminder. This uses Apple's
-local notifications, not remote/APNs/FCM delivery: no Firebase service account,
-push entitlement, server, or uploaded library is needed. The native plugin adds
-one repeating calendar notification (`rewind.daily`), replacing it on refresh;
-turning the reminder off removes it. Allow notifications when prompted. If
-denied, enable them in iPhone Settings and try again. System Focus/notification
-settings can defer delivery.
+## Remembered group decisions and cleanup choices
 
-The amount is a conservative **latest-scan estimate**, not a promised fresh scan
-while the app is closed: iOS does not guarantee background PhotoKit/Vision scans.
-It uses up to 100 unkept screenshots from today and up to 30 similar groups per
-matching historical day,
-estimating deletion after keeping the three largest images in each group.
-The notification names the scan date. Opening/returning to home and completing
-cleanup refresh the estimate; it can become stale while the app remains closed.
-Photos stay on-device. Verify 6 PM delivery, denial, disabling, changing timezone,
-and the estimate refresh on a real iPhone; browser tests mock the native bridge.
+Cleanup opens on two independent choices: **Group photos** or **Screenshots**.
+Neither starts scanning automatically. Group-photo decisions are saved when the
+user presses Next group or Finish cleanup. Only asset IDs are stored locally;
+no image data is persisted. Reviewed IDs are excluded before native grouping and
+its per-day limit; custom providers also have a filtering fallback. New photos
+can still form new groups. Deletion choices remain in a saved queue until Apple
+confirms deletion, including if the user cancels or leaves the app. Reopening
+Group photos can finish saved deletions without repeating keep choices. Removing
+app data also removes these decisions.
+
+## Unvisited-day reminders
+
+The home screen offers an opt-in **6 PM local time** reminder, using Apple's
+local notifications, not APNs/FCM. Example: “Today's memories are waiting.
+Clean up to save ~5.0 MB (last scan estimate).” With no estimated savings, it
+invites a look at memories and a quick cleanup without promising storage savings.
+
+The plugin schedules up to **60 dated, non-repeating alerts from tomorrow**.
+Any app visit cancels today's alert before requesting a new scan. The root
+screen handles initial visits and returning to the app, including opening
+Cleanup or Memories directly. Native load/foreground observers also cancel
+today's alert, even if the web page is slow or offline. Remaining alerts are
+rescheduled on visits; disabling removes the entire queue, including the old
+repeating reminder. After 60 days without opening the app, reminders stop until
+the next visit, respecting iOS's limit on pending local notifications.
+
+The amount remains a conservative **last-scan estimate**, not a fresh scan
+while the app is closed. It uses up to 100 unkept screenshots from the scan day
+and up to 30 unreviewed groups per matching historical day, estimating deletion
+after keeping the three largest images in each group. This is an estimate only,
+not a keep limit. Photos stay on-device. Focus/notification settings can defer
+alerts, and asset sizes are not necessarily immediately reclaimed device space.
+
+**Rebuild and reinstall the iPhone wrapper with the updated plugin.** A web-only
+publish cannot install native exclusion or notification lifecycle changes. Test
+6 PM on an unvisited day; open any screen before 6 PM and verify no alert that
+day; test disabled notifications, permission denial, offline/failed photo scans,
+returning from background, timezone changes, and reopening after cancellation.
+Browser tests validate decisions and bridge calls, not compiled Swift or actual
+iPhone delivery.

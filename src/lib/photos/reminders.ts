@@ -7,6 +7,7 @@ const KEY = "rewind.reminder.v1";
 interface ReminderBridge {
   scheduleReminder(options: { body: string; hour: number; minute: number; skipToday: boolean; days: number }): Promise<{ enabled: boolean }>;
   cancelReminder(): Promise<void>;
+  recordAppVisit(): Promise<void>;
 }
 const bridge = registerPlugin<ReminderBridge>("RewindPhotos");
 export const reminderEnabled = () => localStorage.getItem(KEY) === "on";
@@ -14,8 +15,8 @@ export const nativeRemindersSupported = () => Capacitor.isNativePlatform();
 
 export function reminderBody(bytes: number) {
   return bytes > 0
-    ? `Today's memories are waiting. Clean up and free up to ${formatBytes(bytes)}.`
-    : "Today's memories are waiting. Take a quick look in Memory Lane.";
+    ? `Today's memories are waiting. Clean up to save ~${formatBytes(bytes)} (last scan estimate).`
+    : "Today's memories are waiting. Take a look and try a quick cleanup.";
 }
 
 export async function setDailyReminder(enabled: boolean) {
@@ -25,13 +26,15 @@ export async function setDailyReminder(enabled: boolean) {
     localStorage.removeItem(KEY);
     return false;
   }
+  // Cancel today's alert immediately, before a potentially slow or failed scan.
+  await bridge.recordAppVisit();
   const p = getPhotoProvider();
   const today = new Date();
   const [shots, groups] = await Promise.all([
     p.getScreenshots(100, { date: today, excludeIds: keptScreenshotIds() }),
     p.getSimilarGroups(30, today).then(unreviewedGroups),
   ]);
-  const result = await bridge.scheduleReminder({ body: reminderBody(savingsEstimate(shots, groups)), hour: 18, minute: 0, skipToday: true, days: 14 });
+  const result = await bridge.scheduleReminder({ body: reminderBody(savingsEstimate(shots, groups)), hour: 18, minute: 0, skipToday: true, days: 60 });
   if (!result.enabled) {
     localStorage.removeItem(KEY);
     throw new Error("Notifications are off. Allow Memory Lane notifications in iPhone Settings, then try again.");

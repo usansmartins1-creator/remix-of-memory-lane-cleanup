@@ -126,8 +126,13 @@ function RootComponent() {
   useEffect(() => {
     const refresh = () => { if (document.visibilityState !== "hidden") void refreshDailyReminder().catch(() => {}); };
     refresh();
+    let day = new Date().toDateString();
+    const timer = window.setInterval(() => {
+      const today = new Date().toDateString();
+      if (today !== day && document.visibilityState !== "hidden") { day = today; refresh(); }
+    }, 60_000);
     document.addEventListener("visibilitychange", refresh);
-    return () => document.removeEventListener("visibilitychange", refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
   }, []);
 
   return (
