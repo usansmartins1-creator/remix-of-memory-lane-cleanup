@@ -1,4 +1,6 @@
 # Current work
+- [ ] Cap similar-photo groups at six using closest visual matches, and align sample groups.
+- [ ] Add grouping regressions and run available checks.
 - [x] Remember reviewed group-photo IDs and keep a recoverable queue for unconfirmed deletions.
 - [x] Exclude reviewed photos across native, mock, home-count, reminder, and custom-provider scan paths.
 - [x] Open Cleanup on independent Group photos and Screenshots choices.
