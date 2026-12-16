@@ -62,6 +62,12 @@ until the plugin is compiled and tested on a device.
 - Vision revision 1 is pinned with a trial distance cutoff of 15.0 (raised from
   10.0 to allow more variation in framing after missed-match reports). Known frames from the
   same PhotoKit burst also match even when their visual distance is higher.
+  Groups contain at most **six photos**. The closest matching pair seeds each
+  group; additional photos are ranked by average Vision distance to its members,
+  and must match every member. Lower distance means greater similarity. Ties use
+  stable input order. Remaining matching photos form additional groups; a lone
+  seventh frame gets its closest eligible partner (five plus two instead of six
+  plus an omitted photo). The per-day group limit still applies after grouping.
   Every pair in a group must match: matching A–B and B–C alone cannot put an
   unrelated A–C pair in one group. Singletons are excluded; the existing bridge
   limit returns at most 30 groups for each day's cleanup. This is similarity,

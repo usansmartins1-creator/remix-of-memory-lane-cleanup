@@ -46,3 +46,4 @@ use the editor.
 - Global pastel glow look lives in `glow-card`/`glass` utilities in styles.css; reuse them instead of per-screen gradients.
 - Store reviewed group-photo IDs and unconfirmed deletion IDs in `cleanup-state.ts`, filtering in providers and `scanSimilarPhotos`; reviewed photos never reappear and cancelled deletions can be finished later.
 - `/cleanup` opens on a choice between group photos and screenshots; never auto-start either flow.
+- Cap native similar groups at six using cached Vision distances: closest-pair seeds, average-distance additions with complete-link eligibility, and closest-partner singleton recovery; this prioritizes visual similarity without dropping a seventh match. Sample bursts use stable equal-score partitioning with the same cap.

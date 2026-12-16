@@ -230,7 +230,7 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
                         let features = try assets.map { asset in
                             try autoreleasepool { try self.featurePrint(asset) }
                         }
-                        let indices = try SimilarPhotoGrouping.groups(count: assets.count, limit: limit) { first, second in
+                        let indices = try SimilarPhotoGrouping.groups(count: assets.count, limit: limit, distance: { first, second in
                             comparisons += 1
                             var distance: Float = 0
                             try features[first].computeDistance(&distance, to: features[second])
@@ -241,8 +241,10 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
                                 secondBurst: assets[second].burstIdentifier
                             )
                             if matched { matchedPairs += 1 }
-                            return matched
-                        }
+                            // Nonmatches cannot join a group; matching burst frames
+                            // retain their actual visual distance for ranking.
+                            return matched ? (distance.isFinite ? distance : 0) : Float.infinity
+                        })
                         return indices.map { group in group.map { assets[$0] } }
                     }
                     clusters.append(contentsOf: dailyGroups)

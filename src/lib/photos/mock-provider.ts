@@ -87,7 +87,19 @@ export class MockPhotoProvider implements PhotoLibraryProvider {
     const map = new Map<string, PhotoAsset[]>();
     const excluded = new Set(reviewedGroupIds());
     for (const a of this.assets) if (!excluded.has(a.id) && a.kind === "photo" && a.burstId && onThisDay(new Date(a.takenAt), date)) map.set(a.burstId, [...(map.get(a.burstId) ?? []), a]);
-    const groups = [...map].map(([id, assets]) => ({ id, assets }));
+    // Sample burst images are equally similar; use stable order for ties.
+    // Avoid leaving a seventh frame unreviewable: show five plus two.
+    const groups = [...map].flatMap(([id, assets]) => {
+      const batches: SimilarGroup[] = [];
+      for (let offset = 0; offset < assets.length;) {
+        const remaining = assets.length - offset;
+        const size = remaining === 7 ? 5 : Math.min(6, remaining);
+        if (size < 2) break;
+        batches.push({ id: offset === 0 ? id : `${id}-${offset}`, assets: assets.slice(offset, offset + size) });
+        offset += size;
+      }
+      return batches;
+    });
     return similarDays(groups).flatMap((day) => day.groups.slice(0, Math.max(0, limit)));
   }
   async deleteAssets(ids: string[]) {

@@ -44,7 +44,7 @@ describe("extended cleanup rules", () => {
   it("limits similar groups to the requested month/day across years", async () => {
     const p = new MockPhotoProvider(new Date(2026, 11, 2));
     const groups = await p.getSimilarGroups(30, new Date(2026, 11, 1));
-    expect(groups).toHaveLength(3);
+    expect(groups).toHaveLength(4);
     expect(groups.flatMap((g) => g.assets).every((a) => dayKey(new Date(a.takenAt)) === "2026-12-01")).toBe(true);
     expect(await p.getSimilarGroups(30, new Date(2026, 11, 3))).toEqual([]);
   });
@@ -59,6 +59,17 @@ describe("extended cleanup rules", () => {
       expect(day?.groups[0]?.assets).toHaveLength(5);
       expect(day?.groups[0]?.assets.map((asset) => dayKey(new Date(asset.takenAt)))).toEqual(Array(5).fill(date));
     }
+  });
+
+  it("caps sample groups at six and retains all seven similar frames", async () => {
+    const today = new Date(2026, 11, 5);
+    const groups = await new MockPhotoProvider(today).getSimilarGroups(30, today);
+    expect(groups.every((group) => group.assets.length >= 2 && group.assets.length <= 6)).toBe(true);
+    const seven = groups.filter((group) => group.assets.some((asset) => asset.burstId === "burst-0-2"));
+    expect(seven.map((group) => group.assets.length)).toEqual([5, 2]);
+    const ids = seven.flatMap((group) => group.assets.map((asset) => asset.id));
+    expect(new Set(ids).size).toBe(7);
+    expect(ids).toHaveLength(7);
   });
 
   it("excludes other dates and future years but includes the selected year", () => {
