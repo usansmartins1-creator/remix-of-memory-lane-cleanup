@@ -89,6 +89,9 @@ until the plugin is compiled and tested on a device.
 - Images are resized for display; original photo-resource bytes are counted
   for metrics (0 if the resource cannot be read, never guessed). iCloud-only
   images require network access and can take longer to load.
+- `deleteAssets` fetches burst frames too and returns `unavailable` for IDs that
+  are already gone or that iOS will not delete; the app settles those instead
+  of retrying, and offers "Skip these photos" if a deletion keeps failing.
 - Apple asks for deletion confirmation. Cancelled/failed deletion does not
   increment cleanup metrics. Deleted assets enter Recently Deleted; reported
   bytes are removed asset sizes, not immediately reclaimed device storage.

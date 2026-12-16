@@ -43,5 +43,6 @@ export interface PhotoLibraryProvider {
   /** Matching month/day across years up to date's year; limit applies per exact day. Never mix years in a group. */
   getSimilarGroups(limit: number, date?: Date): Promise<SimilarGroup[]>;
   getSimilarScan?(limit: number, date?: Date): Promise<SimilarScanResult>;
-  deleteAssets(ids: string[]): Promise<{ deleted: string[]; freedBytes: number }>;
+  /** `unavailable`: requested IDs that are already gone or that the device refuses to delete; never retry them. */
+  deleteAssets(ids: string[]): Promise<{ deleted: string[]; freedBytes: number; unavailable?: string[] }>;
 }

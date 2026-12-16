@@ -7,7 +7,7 @@ export interface NativePhotosBridge {
   getOnThisDay(options: { date: string }): Promise<{ assets: PhotoAsset[] }>;
   getScreenshots(options: { limit: number; excludeIds?: string[]; date?: string }): Promise<{ assets: PhotoAsset[] }>;
   getSimilarGroups(options: { limit: number; date: string; excludeIds?: string[] }): Promise<{ groups: SimilarGroup[]; diagnostics?: SimilarScanDiagnostics }>;
-  deleteAssets(options: { ids: string[] }): Promise<{ deleted: string[]; freedBytes: number }>;
+  deleteAssets(options: { ids: string[] }): Promise<{ deleted: string[]; freedBytes: number; unavailable?: string[] }>;
 }
 
 function localDate(date: Date) {

@@ -102,10 +102,11 @@ export class MockPhotoProvider implements PhotoLibraryProvider {
     });
     return similarDays(groups).flatMap((day) => day.groups.slice(0, Math.max(0, limit)));
   }
-  async deleteAssets(ids: string[]) {
+  async deleteAssets(ids: string[]): Promise<{ deleted: string[]; freedBytes: number; unavailable?: string[] }> {
     const set = new Set(ids);
     const gone = this.assets.filter((a) => set.has(a.id));
     this.assets = this.assets.filter((a) => !set.has(a.id));
-    return { deleted: gone.map((a) => a.id), freedBytes: gone.reduce((s, a) => s + a.sizeBytes, 0) };
+    const deleted = new Set(gone.map((a) => a.id));
+    return { deleted: [...deleted], unavailable: [...set].filter((id) => !deleted.has(id)), freedBytes: gone.reduce((s, a) => s + a.sizeBytes, 0) };
   }
 }

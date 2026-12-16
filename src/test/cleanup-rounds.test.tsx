@@ -4,6 +4,7 @@ import { Cleanup } from "@/routes/cleanup";
 import { setPhotoProvider } from "@/lib/photos/service";
 import { MockPhotoProvider } from "@/lib/photos/mock-provider";
 import { dayKey } from "@/lib/photos/metrics";
+import { pendingGroupDeletionIds } from "@/lib/photos/cleanup-state";
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => options,
@@ -143,5 +144,40 @@ describe("cleanup continuation", () => {
     expect(remove).toHaveBeenCalledTimes(1);
     expect(remove).toHaveBeenCalledWith(["2024-1", "2024-2", "2024-3", "2024-4", "2023-1", "2023-2", "2023-3", "2023-4"]);
     expect(scans).toHaveBeenCalledTimes(1);
+  });
+
+  const stuckSetup = (result: (ids: string[]) => { deleted: string[]; freedBytes: number; unavailable?: string[] }) => {
+    const p = new MockPhotoProvider();
+    const group = { id: "g", assets: Array.from({ length: 3 }, (_, i) => ({
+      id: `p-${i}`, uri: "data:image/jpeg;base64,sample", kind: "photo" as const,
+      takenAt: new Date(2024, 11, 5, 12, i).toISOString(), sizeBytes: 2048, width: 600, height: 600,
+    })) };
+    vi.spyOn(p, "getSimilarGroups").mockResolvedValue([group]);
+    const remove = vi.spyOn(p, "deleteAssets").mockImplementation(async (ids) => result(ids));
+    setPhotoProvider(p);
+    render(<Cleanup />);
+    fireEvent.click(screen.getByRole("button", { name: /Group photos Keep/ }));
+    return remove;
+  };
+
+  it("finishes when marked photos are already gone from the library", async () => {
+    const remove = stuckSetup((ids) => ({ deleted: ["p-1"], unavailable: ids.filter((id) => id !== "p-1"), freedBytes: 2048 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep photo 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Finish cleanup" }));
+    await screen.findByRole("heading", { name: "Cleanup complete" });
+    expect(remove).toHaveBeenCalledWith(["p-1", "p-2"]);
+    expect(screen.getByText(/1 items removed/)).toBeInTheDocument();
+    expect(pendingGroupDeletionIds()).toEqual([]);
+  });
+
+  it("lets the user skip photos that keep failing to delete", async () => {
+    stuckSetup(() => ({ deleted: [], freedBytes: 0 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep photo 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Finish cleanup" }));
+    await screen.findByText(/Some photos weren't removed/);
+    expect(pendingGroupDeletionIds()).toEqual(["p-1", "p-2"]);
+    fireEvent.click(screen.getByRole("button", { name: "Skip these photos" }));
+    await screen.findByRole("heading", { name: "Cleanup complete" });
+    expect(pendingGroupDeletionIds()).toEqual([]);
   });
 });

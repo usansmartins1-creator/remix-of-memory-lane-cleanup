@@ -5,7 +5,7 @@ import { getPhotoProvider, scanSimilarPhotos, type PhotoAsset, type SimilarGroup
 import { formatBytes } from "@/lib/photos/metrics";
 import { useMetrics } from "@/lib/photos/use-metrics";
 import { Button } from "@/components/ui/button";
-import { EXTRA_SCREENSHOTS, keptScreenshotIds, nextDays, rememberScreenshot, similarDays, rememberGroup, pendingGroupDeletionIds, confirmGroupDeletions } from "@/lib/photos/cleanup-state";
+import { EXTRA_SCREENSHOTS, keptScreenshotIds, nextDays, rememberScreenshot, similarDays, rememberGroup, pendingGroupDeletionIds, confirmGroupDeletions, discardPendingGroupDeletions } from "@/lib/photos/cleanup-state";
 import { refreshDailyReminder } from "@/lib/photos/reminders";
 import { SimilarPicker } from "@/components/similar-picker";
 
@@ -45,6 +45,7 @@ export function Cleanup() {
   const pendingShots = useRef<PhotoAsset[]>([]);
   const [shotsRemoved, setShotsRemoved] = useState({ count: 0, bytes: 0 });
   const busy = useRef(false);
+  const [stuck, setStuck] = useState(false);
 
   useEffect(() => {
     if (!choice) return;
@@ -91,7 +92,7 @@ export function Cleanup() {
       const res = await getPhotoProvider().deleteAssets(batchItems.map((a) => a.id));
       if (res.deleted.length) record(res.deleted.length, res.freedBytes);
       setShotsRemoved((s) => ({ count: s.count + res.deleted.length, bytes: s.bytes + res.freedBytes }));
-      const gone = new Set(res.deleted);
+      const gone = new Set([...res.deleted, ...(res.unavailable ?? [])]);
       pendingShots.current = batchItems.filter((a) => !gone.has(a.id));
       setToDelete((items) => items.filter((a) => !gone.has(a.id)));
     } catch (e: unknown) {
@@ -118,9 +119,11 @@ export function Cleanup() {
       const ids = [...new Set([...all.map((a) => a.id), ...(!screenshotsOnly ? pendingGroupDeletionIds() : [])])];
       const res = await getPhotoProvider().deleteAssets(ids);
       if (res.deleted.length) record(res.deleted.length, res.freedBytes);
-      if (!screenshotsOnly) confirmGroupDeletions(res.deleted);
-      const gone = new Set(res.deleted);
+      // Photos that are already gone or that iOS refuses to delete are settled too; retrying them can never succeed.
+      const gone = new Set([...res.deleted, ...(res.unavailable ?? [])]);
+      if (!screenshotsOnly) confirmGroupDeletions([...gone]);
       if (ids.some((id) => !gone.has(id))) {
+        setStuck(true);
         setShotsRemoved((s) => ({ count: s.count + res.deleted.length, bytes: s.bytes + res.freedBytes }));
         setToDelete((items) => items.filter((a) => !gone.has(a.id)));
         setError("Some photos weren't removed. Your choices are saved; try finishing again.");
@@ -128,11 +131,21 @@ export function Cleanup() {
       }
       setResult({ count: res.deleted.length + shotsRemoved.count, bytes: res.freedBytes + shotsRemoved.bytes });
       setShotsRemoved({ count: 0, bytes: 0 }); pendingShots.current = [];
-      setToDelete([]); setStep("done");
+      setToDelete([]); setStuck(false); setStep("done");
       void refreshDailyReminder().catch(() => { setError("Cleanup is saved, but the daily reminder couldn't be refreshed. Open home to try again."); });
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Deletion wasn't completed. No cleanup was recorded.");
     } finally { setSaving(false); busy.current = false; }
+  };
+
+  // Never leave people trapped behind photos the phone won't remove.
+  const skipStuck = () => {
+    if (busy.current) return;
+    if (!screenshotsOnly) discardPendingGroupDeletions();
+    pendingShots.current = []; setToDelete([]);
+    setResult({ count: shotsRemoved.count, bytes: shotsRemoved.bytes });
+    setShotsRemoved({ count: 0, bytes: 0 });
+    setStuck(false); setError(""); setStep("done");
   };
 
   const startDay = async (dates: Date[]) => {
@@ -172,7 +185,7 @@ export function Cleanup() {
           <span className="min-w-0 flex-1"><span className="block font-display text-xl font-bold">Screenshots</span><span className="mt-1 block text-sm text-muted-foreground">Swipe to keep or delete, starting with today's.</span></span><ChevronRight className="h-5 w-5 shrink-0 text-primary" />
         </button>
       </section>}
-      {error && <div role="alert" className="mb-4 border-y border-border py-4"><p className="mb-3 text-sm text-destructive">{error}</p>{!shots.length && !groups.length && step !== "done" && <Button onClick={() => setAttempt((a) => a + 1)}>Try again</Button>}</div>}
+      {error && <div role="alert" className="mb-4 border-y border-border py-4"><p className="mb-3 text-sm text-destructive">{error}</p>{!shots.length && !groups.length && step !== "done" && step !== "similar" && <Button onClick={() => setAttempt((a) => a + 1)}>Try again</Button>}{stuck && step !== "done" && <Button variant="outline" disabled={saving} onClick={skipStuck}>Skip these photos</Button>}</div>}
       {!loading && step === "screenshots" && shots.length > 0 && <SwipeDeck key={batch} items={shots} onDecide={decide} onEmpty={deckFinished} />}
       {!loading && step === "screenshot-review" && <div className="flex flex-1 flex-col items-center justify-center gap-5 py-10 text-center">
         <Check className="h-12 w-12 text-success" />
@@ -194,7 +207,7 @@ export function Cleanup() {
         <div className="mt-7 flex w-full flex-col gap-3">
           {remainingDays.length > 0 ? <><p className="text-sm text-muted-foreground">{remainingDays.length} days left · Next: {remainingDays[0]?.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p><Button onClick={() => startDay(remainingDays)}>Continue to next day</Button></> : day && !screenshotsOnly && <><Button onClick={() => startDay(nextDays(day, -1))}>Clean 5 days before</Button><Button variant="outline" onClick={() => startDay(nextDays(day, 1))}>Clean 5 days ahead</Button></>}
           {screenshotsOnly && <Button variant="outline" onClick={() => moreScreenshots(true)}>Clean more screenshots</Button>}
-          <Button variant="outline" onClick={() => { setChoice(null); setStep("choose"); setGroups([]); setShots([]); setError(""); setRemainingDays([]); setResult(null); }}>Choose another task</Button>
+          <Button variant="outline" onClick={() => { setChoice(null); setStep("choose"); setGroups([]); setShots([]); setError(""); setRemainingDays([]); setResult(null); setStuck(false); }}>Choose another task</Button>
         </div>
         <Link to="/" className="mt-7 text-sm font-semibold text-primary">Back home</Link>
       </div>}

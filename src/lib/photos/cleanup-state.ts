@@ -42,6 +42,10 @@ export function confirmGroupDeletions(deleted: string[]) {
   const gone = new Set(deleted);
   localStorage.setItem(GROUP_KEY, JSON.stringify({ ...state, pending: state.pending.filter((id) => !gone.has(id)) }));
 }
+/** Escape hatch: drop deletion choices the device cannot complete. Reviewed photos stay remembered. */
+export function discardPendingGroupDeletions() {
+  localStorage.setItem(GROUP_KEY, JSON.stringify({ ...groupReviewState(), pending: [] }));
+}
 export function unreviewedGroups(groups: SimilarGroup[]): SimilarGroup[] {
   const reviewed = new Set(reviewedGroupIds());
   return groups.map((group) => ({ ...group, assets: group.assets.filter((a) => !reviewed.has(a.id)) }))

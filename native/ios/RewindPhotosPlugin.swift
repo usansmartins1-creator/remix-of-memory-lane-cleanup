@@ -316,14 +316,21 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
         return feature
     }
 
+    private func photoResource(_ asset: PHAsset) -> PHAssetResource? {
+        PHAssetResource.assetResources(for: asset).first(where: { $0.type == .photo || $0.type == .fullSizePhoto })
+    }
+
+    /// Size from PhotoKit metadata only; 0 when iOS does not know it without downloading.
+    private func knownSize(_ asset: PHAsset) -> Int64 {
+        guard let resource = photoResource(asset) else { return 0 }
+        return max(0, (resource.value(forKey: "fileSize") as? NSNumber)?.int64Value ?? 0)
+    }
+
     private func size(_ asset: PHAsset, completion: @escaping (Int64) -> Void) {
-        guard let resource = PHAssetResource.assetResources(for: asset).first(where: { $0.type == .photo || $0.type == .fullSizePhoto }) else {
-            completion(0); return
-        }
+        guard let resource = photoResource(asset) else { completion(0); return }
         // PhotoKit metadata gives the size instantly; downloading the file just to count bytes made loading slow.
-        if let known = (resource.value(forKey: "fileSize") as? NSNumber)?.int64Value, known > 0 {
-            completion(known); return
-        }
+        let known = knownSize(asset)
+        if known > 0 { completion(known); return }
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = true
         let lock = NSLock()
@@ -366,21 +373,32 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func deleteAssets(_ call: CAPPluginCall) {
         guard authorized(call) else { return }
-        let ids = call.getArray("ids", String.self) ?? []
-        guard !ids.isEmpty else { call.resolve(["deleted": [], "freedBytes": 0]); return }
-        let found = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
-        let work = DispatchGroup()
-        let lock = NSLock()
-        var bytes: Int64 = 0
-        var actual: [String] = []
-        found.enumerateObjects { asset, _, _ in
-            actual.append(asset.localIdentifier)
-            work.enter()
-            self.size(asset) { size in lock.lock(); bytes += size; lock.unlock(); work.leave() }
-        }
-        work.notify(queue: .main) {
-            PHPhotoLibrary.shared().performChanges({ PHAssetChangeRequest.deleteAssets(found) }) { success, error in
-                if success { call.resolve(["deleted": actual, "freedBytes": bytes]) }
+        var seen = Set<String>()
+        let ids = (call.getArray("ids", String.self) ?? []).filter { seen.insert($0).inserted }
+        guard !ids.isEmpty else { call.resolve(["deleted": [], "unavailable": [], "freedBytes": 0]); return }
+        // Metadata reads stay off the main queue, and sizes never trigger an iCloud download.
+        DispatchQueue.global(qos: .userInitiated).async {
+            // Similar scans include every burst frame, so deletion must find them too.
+            let options = PHFetchOptions()
+            options.includeAllBurstAssets = true
+            let found = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: options)
+            var targets: [PHAsset] = []
+            var bytes: Int64 = 0
+            found.enumerateObjects { asset, _, _ in
+                // One undeletable photo (e.g. synced from a computer) would fail the whole request.
+                guard asset.canPerform(.delete) else { return }
+                targets.append(asset)
+                bytes += self.knownSize(asset)
+            }
+            let deleted = targets.map { $0.localIdentifier }
+            let removable = Set(deleted)
+            // Already gone, or iOS does not allow deleting it: report so the app stops retrying.
+            let unavailable = ids.filter { !removable.contains($0) }
+            guard !targets.isEmpty else {
+                call.resolve(["deleted": [], "unavailable": unavailable, "freedBytes": 0]); return
+            }
+            PHPhotoLibrary.shared().performChanges({ PHAssetChangeRequest.deleteAssets(targets as NSArray) }) { success, error in
+                if success { call.resolve(["deleted": deleted, "unavailable": unavailable, "freedBytes": bytes]) }
                 else { call.reject(error?.localizedDescription ?? "Deletion cancelled. No cleanup was recorded.") }
             }
         }
