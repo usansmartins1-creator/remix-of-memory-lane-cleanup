@@ -29,6 +29,40 @@ describe("cleanup continuation", () => {
     expect(scans).not.toHaveBeenCalled();
   });
 
+  it("skips deletion on a truly empty group day and lets users choose another task", async () => {
+    const p = new MockPhotoProvider();
+    vi.spyOn(p, "getSimilarGroups").mockResolvedValue([]);
+    const remove = vi.spyOn(p, "deleteAssets").mockRejectedValue(new Error("Must not delete an empty batch"));
+    setPhotoProvider(p);
+    render(<Cleanup />);
+    fireEvent.click(screen.getByRole("button", { name: /Group photos Keep/ }));
+    await screen.findByRole("heading", { name: "No similar photos on this day" });
+    expect(screen.queryByRole("button", { name: "Remove saved photos" })).not.toBeInTheDocument();
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Choose another task" }));
+    await screen.findByRole("heading", { name: "Cleanup tasks" });
+  });
+
+  it("keeps saved deletions visible when an empty scan's deletion is cancelled", async () => {
+    const ids = ["saved-1", "saved-2"];
+    localStorage.setItem("rewind.reviewed-groups.v1", JSON.stringify({ reviewed: ids, pending: ids }));
+    const p = new MockPhotoProvider();
+    vi.spyOn(p, "getSimilarGroups").mockResolvedValue([]);
+    const remove = vi.spyOn(p, "deleteAssets").mockRejectedValue(new Error("Deletion cancelled"));
+    setPhotoProvider(p);
+    render(<Cleanup />);
+    fireEvent.click(screen.getByRole("button", { name: /Group photos Keep/ }));
+    await screen.findByRole("heading", { name: "Saved photos to remove" });
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Remove saved photos" }));
+    await screen.findByText("Deletion cancelled");
+    expect(pendingGroupDeletionIds()).toEqual(ids);
+    expect(screen.getByRole("button", { name: "Retry cleanup" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Skip these photos" }));
+    await screen.findByRole("heading", { name: "Cleanup complete" });
+    expect(pendingGroupDeletionIds()).toEqual([]);
+  });
+
   it("only scans the cleanup type the user chooses", async () => {
     const p = new MockPhotoProvider();
     const shots = vi.spyOn(p, "getScreenshots");
@@ -56,13 +90,13 @@ describe("cleanup continuation", () => {
     setPhotoProvider(p);
     render(<Cleanup />);
     fireEvent.click(screen.getByRole("button", { name: /Group photos Keep/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Finish this day" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove saved photos" }));
     await screen.findByText("Deletion cancelled");
     expect(pendingGroupDeletionIds()).toEqual(pending);
     cleanup();
     render(<Cleanup />);
     fireEvent.click(screen.getByRole("button", { name: /Group photos Keep/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Finish this day" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove saved photos" }));
     await screen.findByRole("heading", { name: "Cleanup complete" });
     expect(remove).toHaveBeenLastCalledWith(pending);
     expect(pendingGroupDeletionIds()).toEqual([]);
@@ -100,24 +134,24 @@ describe("cleanup continuation", () => {
     const p = new MockPhotoProvider();
     vi.spyOn(p, "getScreenshots").mockResolvedValue([]);
     const scans = vi.spyOn(p, "getSimilarGroups").mockResolvedValue([]);
+    const remove = vi.spyOn(p, "deleteAssets");
     setPhotoProvider(p);
     render(<Cleanup />);
     fireEvent.click(screen.getByRole("button", { name: /Group photos Keep/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Finish this day" }));
     fireEvent.click(await screen.findByRole("button", { name: "Clean 5 days before" }));
     const expected = new Date();
     for (let i = 1; i <= 5; i++) {
-      await screen.findByRole("button", { name: "Finish this day" });
+      await screen.findByRole("heading", { name: "No similar photos on this day" });
       expect(scans).toHaveBeenCalledTimes(i + 1);
       expected.setDate(expected.getDate() - 1);
       const requested = scans.mock.calls.at(-1)?.[1];
       expect(requested && dayKey(requested)).toBe(dayKey(expected));
-      fireEvent.click(screen.getByRole("button", { name: "Finish this day" }));
       await screen.findByRole("heading", { name: "Cleanup complete" });
       expect(scans).toHaveBeenCalledTimes(i + 1);
       if (i < 5) fireEvent.click(screen.getByRole("button", { name: "Continue to next day" }));
     }
     expect(screen.queryByRole("button", { name: "Continue to next day" })).not.toBeInTheDocument();
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it("reviews all years in one session and deletes once after the final group", async () => {
@@ -190,7 +224,7 @@ describe("cleanup continuation", () => {
     setPhotoProvider(p);
     render(<Cleanup />);
     fireEvent.click(screen.getByRole("button", { name: /Group photos Keep/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Finish this day" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove saved photos" }));
     await screen.findByRole("heading", { name: "Cleanup complete" });
     expect(remove).toHaveBeenCalledWith(ids);
     expect(pendingGroupDeletionIds()).toEqual([]);

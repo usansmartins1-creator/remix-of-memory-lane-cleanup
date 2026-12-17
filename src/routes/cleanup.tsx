@@ -61,7 +61,7 @@ export function Cleanup() {
         if (active) { setShots(s); setEmptyBatch(!s.length); setStep(s.length ? "screenshots" : "screenshot-review"); }
       } else {
         const scan = await scanSimilarPhotos(p, 30, today);
-        if (active) { setGroups(similarDays(scan.groups).flatMap((entry) => entry.groups)); setScanDiagnostics(scan.diagnostics); setStep("similar"); }
+        if (active) openGroupDay(similarDays(scan.groups).flatMap((entry) => entry.groups), scan.diagnostics);
       }
     };
     void load()
@@ -69,6 +69,14 @@ export function Cleanup() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [attempt, choice]);
+
+  // An empty scan is already a checkpoint unless earlier deletions still need confirmation.
+  const openGroupDay = (nextGroups: SimilarGroup[], diagnostics: SimilarScanDiagnostics | null) => {
+    setGroups(nextGroups); setScanDiagnostics(diagnostics); setStuck(false);
+    if (!nextGroups.length && !pendingGroupDeletionIds().length) {
+      setResult({ count: 0, bytes: 0 }); setStep("done");
+    } else { setStep("similar"); }
+  };
 
   const reviewGroup = (group: SimilarGroup, kept: Set<string>) => {
     try { rememberGroup(group, kept); return true; }
@@ -119,7 +127,7 @@ export function Cleanup() {
     const all = [...toDelete, ...(screenshotsOnly ? extra : [])];
     try {
       const ids = [...new Set([...all.map((a) => a.id), ...(!screenshotsOnly ? pendingGroupDeletionIds() : [])])];
-      const res = await getPhotoProvider().deleteAssets(ids);
+      const res = ids.length ? await getPhotoProvider().deleteAssets(ids) : { deleted: [], freedBytes: 0 };
       if (res.deleted.length) record(res.deleted.length, res.freedBytes);
       // Photos that are already gone or that iOS refuses to delete are settled too; retrying them can never succeed.
       const gone = new Set([...res.deleted, ...(res.unavailable ?? [])]);
@@ -159,9 +167,8 @@ export function Cleanup() {
     try {
       const scan = await scanSimilarPhotos(getPhotoProvider(), 30, target);
       const years = similarDays(scan.groups);
-      setDay(target); setRemainingDays(dates.slice(1)); setGroups(years.flatMap((entry) => entry.groups));
-      setScanDiagnostics(scan.diagnostics);
-      setScreenshotsOnly(false); setStep("similar");
+      setDay(target); setRemainingDays(dates.slice(1));
+      setScreenshotsOnly(false); openGroupDay(years.flatMap((entry) => entry.groups), scan.diagnostics);
     } catch (e: unknown) { setError(e instanceof Error ? e.message : "That day's photos couldn't be loaded."); }
     finally { setLoading(false); busy.current = false; }
   };
@@ -198,11 +205,12 @@ export function Cleanup() {
         <Button onClick={() => moreScreenshots()}>Clean more screenshots</Button>
         <Button variant="outline" disabled={saving} onClick={() => finish([])}>{saving ? "Removing…" : "Finish screenshots"}</Button>
       </div>}
-      {!loading && step === "similar" && (groups.length ? <SimilarPicker key={groups[0]?.id} groups={groups} saving={saving} onReview={reviewGroup} onDone={finish} /> : !error && <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 text-center"><h2 className="font-display text-2xl font-bold">No similar photos on this day</h2><p className="text-sm text-muted-foreground">{pendingGroupDeletionIds().length ? `${pendingGroupDeletionIds().length} photos from earlier choices are ready to remove.` : scanDiagnostics ? similarEmptyCopy(scanDiagnostics) : "Nothing to clean up on this date across the years."}</p>{scanDiagnostics && <p className="text-xs text-muted-foreground">Across years · Scan: {scanDiagnostics.assetCount} photos · {scanDiagnostics.comparisons} comparisons{scanDiagnostics.nearestDistance === null ? "" : ` · Closest ${scanDiagnostics.nearestDistance.toFixed(1)} (matches at ${scanDiagnostics.threshold.toFixed(1)} or below)`}</p>}<Button disabled={saving} onClick={() => finish([])}>{saving ? "Removing…" : "Finish this day"}</Button></div>)}
+      {!loading && step === "similar" && (groups.length ? <SimilarPicker key={groups[0]?.id} groups={groups} saving={saving} onReview={reviewGroup} onDone={finish} /> : !error && <div className="flex flex-1 flex-col items-center justify-center gap-4 py-8 text-center"><h2 className="font-display text-2xl font-bold">Saved photos to remove</h2><p className="text-sm text-muted-foreground">{pendingGroupDeletionIds().length ? `${pendingGroupDeletionIds().length} photos from earlier choices are ready to remove.` : scanDiagnostics ? similarEmptyCopy(scanDiagnostics) : "Nothing to clean up on this date across the years."}</p>{scanDiagnostics && <p className="text-xs text-muted-foreground">Across years · Scan: {scanDiagnostics.assetCount} photos · {scanDiagnostics.comparisons} comparisons{scanDiagnostics.nearestDistance === null ? "" : ` · Closest ${scanDiagnostics.nearestDistance.toFixed(1)} (matches at ${scanDiagnostics.threshold.toFixed(1)} or below)`}</p>}<Button disabled={saving} onClick={() => finish([])}>{saving ? "Removing…" : "Remove saved photos"}</Button></div>)}
       {!loading && step === "similar" && !groups.length && error && <Button disabled={saving} onClick={() => finish([])}>Retry cleanup</Button>}
       {!loading && step === "done" && result && <div className="flex flex-1 flex-col items-center justify-center py-8 text-center animate-in fade-in zoom-in-95">
         <div className="grid h-20 w-20 place-items-center rounded-full bg-accent text-accent-foreground"><Check className="h-10 w-10" /></div>
-        <h2 className="mt-5 font-display text-3xl font-bold">{formatBytes(result.bytes)} removed</h2>
+        <h2 className="mt-5 font-display text-3xl font-bold">{!screenshotsOnly && !groups.length && !result.count ? "No similar photos on this day" : `${formatBytes(result.bytes)} removed`}</h2>
+        {!screenshotsOnly && !groups.length && !result.count && <p className="mt-3 text-sm text-muted-foreground">{scanDiagnostics ? similarEmptyCopy(scanDiagnostics) : "Nothing to clean up on this date across the years."}</p>}
         <p className="text-muted-foreground">{result.count} items removed · {dateLabel}</p>
         {unavailableCount > 0 && <p className="mt-3 text-sm text-muted-foreground">{unavailableCount} photos were already unavailable or couldn't be deleted by iOS. They weren't counted as removed.</p>}
         <div className="mt-6 grid w-full grid-cols-2 gap-3">

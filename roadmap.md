@@ -1,4 +1,5 @@
 # Current work
+- [x] Skip empty group-day deletion and preserve explicit saved-deletion recovery; 69 tests pass and both paths checked in preview.
 - [x] Include burst frames during deletion, skip undeletable targets, and avoid downloads for deletion sizes.
 - [x] Settle unavailable IDs without counting them as deleted, and provide a skip action for stuck cleanup.
 - [x] Cap similar-photo groups at six using closest visual matches, and align sample groups.
