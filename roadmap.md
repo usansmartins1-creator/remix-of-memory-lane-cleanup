@@ -1,13 +1,5 @@
 # Current work
-- [x] Skip empty group-day deletion and preserve explicit saved-deletion recovery; 69 tests pass and both paths checked in preview.
-- [x] Include burst frames during deletion, skip undeletable targets, and avoid downloads for deletion sizes.
-- [x] Settle unavailable IDs without counting them as deleted, and provide a skip action for stuck cleanup.
-- [x] Cap similar-photo groups at six using closest visual matches, and align sample groups.
-- [x] Add grouping regressions: 63 app tests pass, plus 12 compiled Swift clustering cases (calendar tests excluded from the Linux harness).
-- [x] Remember reviewed group-photo IDs and keep a recoverable queue for unconfirmed deletions.
-- [x] Exclude reviewed photos across native, mock, home-count, reminder, and custom-provider scan paths.
-- [x] Open Cleanup on independent Group photos and Screenshots choices.
-- [x] Shorten 6 PM reminders and cancel today's alert on any app visit, before photo scans.
-- [x] Run cleanup/reminder regressions and verify phone and desktop preview flows.
-- [ ] Compile the updated native plugin and run iOS grouping tests in the external Xcode wrapper. Blocked: no Xcode or iOS wrapper here; Swift clustering was checked separately on Linux.
-- [ ] Rebuild/reinstall on iPhone and verify real-photo grouping, saved decisions, deletion cancellation, safe areas, offline music, and visited-day reminder suppression. Blocked: external wrapper and device unavailable.
+- [ ] Simplify empty similar-photo days to one-day-forward cleanup and retain Back home.
+- [ ] Show the reviewed date in today's screenshot completion heading.
+- [ ] Run cleanup regressions and check both screens in preview.
+- [ ] Compile the updated native plugin and test real-photo cleanup and reminders on iPhone. Blocked: external Xcode wrapper and device unavailable.

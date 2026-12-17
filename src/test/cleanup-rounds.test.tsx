@@ -14,7 +14,7 @@ vi.mock("@/lib/photos/reminders", () => ({ refreshDailyReminder: vi.fn().mockRes
 
 describe("cleanup continuation", () => {
   beforeEach(() => localStorage.clear());
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); vi.useRealTimers(); });
 
   it("opens on a choice screen without scanning either library", () => {
     const p = new MockPhotoProvider();
@@ -29,7 +29,7 @@ describe("cleanup continuation", () => {
     expect(scans).not.toHaveBeenCalled();
   });
 
-  it("skips deletion on a truly empty group day and lets users choose another task", async () => {
+  it("skips deletion on a truly empty group day and offers only the next day and home", async () => {
     const p = new MockPhotoProvider();
     vi.spyOn(p, "getSimilarGroups").mockResolvedValue([]);
     const remove = vi.spyOn(p, "deleteAssets").mockRejectedValue(new Error("Must not delete an empty batch"));
@@ -39,8 +39,11 @@ describe("cleanup continuation", () => {
     await screen.findByRole("heading", { name: "No similar photos on this day" });
     expect(screen.queryByRole("button", { name: "Remove saved photos" })).not.toBeInTheDocument();
     expect(remove).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Choose another task" }));
-    await screen.findByRole("heading", { name: "Cleanup tasks" });
+    expect(screen.getByRole("button", { name: "Clean next day's photos" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Choose another task" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clean 5 days before" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clean 5 days ahead" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back home" })).toHaveAttribute("href", "/");
   });
 
   it("keeps saved deletions visible when an empty scan's deletion is cancelled", async () => {
@@ -111,7 +114,7 @@ describe("cleanup continuation", () => {
     render(<Cleanup />);
     fireEvent.click(screen.getByRole("button", { name: /Screenshots Swipe/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Keep" }));
-    await screen.findByRole("heading", { name: "Screenshots reviewed" });
+    await screen.findByRole("heading", { name: `No more screenshots for ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}` });
     expect(getShots).toHaveBeenLastCalledWith(10, expect.objectContaining({ date: expect.any(Date) }));
     fireEvent.click(screen.getByRole("button", { name: "Clean more screenshots" }));
     await waitFor(() => expect(getShots).toHaveBeenLastCalledWith(50, { excludeIds: ["ss-0"] }));
@@ -126,32 +129,38 @@ describe("cleanup continuation", () => {
     render(<Cleanup />);
     fireEvent.click(screen.getByRole("button", { name: /Screenshots Swipe/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
-    await screen.findByRole("heading", { name: "Screenshots reviewed" });
+    await screen.findByRole("heading", { name: `No more screenshots for ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}` });
     await waitFor(() => expect(remove).toHaveBeenCalledWith(["ss-0"]));
   });
 
-  it("pauses after every day and never scans the next day without Continue", async () => {
+  it("advances exactly one calendar day per tap without automatically scanning ahead", async () => {
     const p = new MockPhotoProvider();
     vi.spyOn(p, "getScreenshots").mockResolvedValue([]);
     const scans = vi.spyOn(p, "getSimilarGroups").mockResolvedValue([]);
     const remove = vi.spyOn(p, "deleteAssets");
     setPhotoProvider(p);
+    const initialDate = new Date(2026, 11, 30, 12);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(initialDate);
+    // A fixed date covers month and year rollover.
     render(<Cleanup />);
     fireEvent.click(screen.getByRole("button", { name: /Group photos Keep/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Clean 5 days before" }));
-    const expected = new Date();
+    await screen.findByRole("heading", { name: "No similar photos on this day" });
+    scans.mockClear();
+    const expected = new Date(initialDate);
     for (let i = 1; i <= 5; i++) {
+      fireEvent.click(screen.getByRole("button", { name: "Clean next day's photos" }));
       await screen.findByRole("heading", { name: "No similar photos on this day" });
-      expect(scans).toHaveBeenCalledTimes(i + 1);
-      expected.setDate(expected.getDate() - 1);
+      expect(scans).toHaveBeenCalledTimes(i);
+      expected.setDate(expected.getDate() + 1);
       const requested = scans.mock.calls.at(-1)?.[1];
       expect(requested && dayKey(requested)).toBe(dayKey(expected));
       await screen.findByRole("heading", { name: "Cleanup complete" });
-      expect(scans).toHaveBeenCalledTimes(i + 1);
-      if (i < 5) fireEvent.click(screen.getByRole("button", { name: "Continue to next day" }));
+      expect(scans).toHaveBeenCalledTimes(i);
     }
     expect(screen.queryByRole("button", { name: "Continue to next day" })).not.toBeInTheDocument();
     expect(remove).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it("reviews all years in one session and deletes once after the final group", async () => {

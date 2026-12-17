@@ -173,6 +173,8 @@ export function Cleanup() {
     finally { setLoading(false); busy.current = false; }
   };
   const acrossYears = step === "similar" || (step === "done" && !screenshotsOnly);
+  const emptyGroupDay = !screenshotsOnly && !groups.length && result?.count === 0;
+  const screenshotDate = day?.toLocaleDateString("en-US", { month: "short", day: "numeric" }) ?? "today";
   const dateLabel = (day?.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(acrossYears ? {} : { year: "numeric" as const }) }) ?? "Today") + (acrossYears ? " · Across years" : "");
 
   return (
@@ -200,7 +202,7 @@ export function Cleanup() {
       {!loading && step === "screenshots" && shots.length > 0 && <SwipeDeck key={batch} items={shots} onDecide={decide} onEmpty={deckFinished} />}
       {!loading && step === "screenshot-review" && <div className="flex flex-1 flex-col items-center justify-center gap-5 py-10 text-center">
         <Check className="h-12 w-12 text-success" />
-        <h2 className="font-display text-2xl font-bold">{emptyBatch ? "No more screenshots" : "Screenshots reviewed"}</h2>
+        <h2 className="font-display text-2xl font-bold">{batch === 0 ? `No more screenshots for ${screenshotDate}` : emptyBatch ? "No more screenshots" : "Screenshots reviewed"}</h2>
         <p className="text-sm text-muted-foreground">{saving ? "Removing…" : toDelete.length ? `${toDelete.length} ready to remove` : `${shotsRemoved.count} removed · ${formatBytes(shotsRemoved.bytes)}`}</p>
         <Button onClick={() => moreScreenshots()}>Clean more screenshots</Button>
         <Button variant="outline" disabled={saving} onClick={() => finish([])}>{saving ? "Removing…" : "Finish screenshots"}</Button>
@@ -218,9 +220,9 @@ export function Cleanup() {
           <div className="rounded-2xl bg-card p-4"><HardDrive className="mx-auto h-5 w-5 text-primary" /><p className="mt-1 font-display text-2xl font-bold">{formatBytes(metrics.freedBytes)}</p><p className="text-xs text-muted-foreground">removed all-time</p></div>
         </div>
         <div className="mt-7 flex w-full flex-col gap-3">
-          {remainingDays.length > 0 ? <><p className="text-sm text-muted-foreground">{remainingDays.length} days left · Next: {remainingDays[0]?.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p><Button onClick={() => startDay(remainingDays)}>Continue to next day</Button></> : day && !screenshotsOnly && <><Button onClick={() => startDay(nextDays(day, -1))}>Clean 5 days before</Button><Button variant="outline" onClick={() => startDay(nextDays(day, 1))}>Clean 5 days ahead</Button></>}
+          {emptyGroupDay ? day && <Button onClick={() => startDay(nextDays(day, 1).slice(0, 1))}>Clean next day's photos</Button> : remainingDays.length > 0 ? <><p className="text-sm text-muted-foreground">{remainingDays.length} days left · Next: {remainingDays[0]?.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p><Button onClick={() => startDay(remainingDays)}>Continue to next day</Button></> : day && !screenshotsOnly && <><Button onClick={() => startDay(nextDays(day, -1))}>Clean 5 days before</Button><Button variant="outline" onClick={() => startDay(nextDays(day, 1))}>Clean 5 days ahead</Button></>}
           {screenshotsOnly && <Button variant="outline" onClick={() => moreScreenshots(true)}>Clean more screenshots</Button>}
-          <Button variant="outline" onClick={() => { setChoice(null); setStep("choose"); setGroups([]); setShots([]); setError(""); setRemainingDays([]); setResult(null); setStuck(false); setUnavailableCount(0); }}>Choose another task</Button>
+          {!emptyGroupDay && <Button variant="outline" onClick={() => { setChoice(null); setStep("choose"); setGroups([]); setShots([]); setError(""); setRemainingDays([]); setResult(null); setStuck(false); setUnavailableCount(0); }}>Choose another task</Button>}
         </div>
         <Link to="/" className="mt-7 text-sm font-semibold text-primary">Back home</Link>
       </div>}
