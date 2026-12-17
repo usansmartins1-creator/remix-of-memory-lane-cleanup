@@ -180,4 +180,32 @@ describe("cleanup continuation", () => {
     await screen.findByRole("heading", { name: "Cleanup complete" });
     expect(pendingGroupDeletionIds()).toEqual([]);
   });
+
+  it("recovers a saved 30-photo deletion batch with unavailable photos", async () => {
+    const ids = Array.from({ length: 30 }, (_, i) => `saved-${i}`);
+    localStorage.setItem("rewind.reviewed-groups.v1", JSON.stringify({ reviewed: ids, pending: ids }));
+    const p = new MockPhotoProvider();
+    vi.spyOn(p, "getSimilarGroups").mockResolvedValue([]);
+    const remove = vi.spyOn(p, "deleteAssets").mockResolvedValue({ deleted: ids.slice(0, 29), unavailable: ids.slice(29), freedBytes: 29 * 2048 });
+    setPhotoProvider(p);
+    render(<Cleanup />);
+    fireEvent.click(screen.getByRole("button", { name: /Group photos Keep/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Finish this day" }));
+    await screen.findByRole("heading", { name: "Cleanup complete" });
+    expect(remove).toHaveBeenCalledWith(ids);
+    expect(pendingGroupDeletionIds()).toEqual([]);
+    expect(screen.getByText(/29 items removed/)).toBeInTheDocument();
+  });
+
+  it("keeps choices on a rejected deletion and offers skip without counting removals", async () => {
+    const remove = stuckSetup(() => { throw new Error("Deletion cancelled"); });
+    fireEvent.click(await screen.findByRole("button", { name: "Keep photo 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Finish cleanup" }));
+    await screen.findByText("Deletion cancelled");
+    expect(pendingGroupDeletionIds()).toEqual(["p-1", "p-2"]);
+    fireEvent.click(screen.getByRole("button", { name: "Skip these photos" }));
+    await screen.findByRole("heading", { name: "Cleanup complete" });
+    expect(screen.getByText(/0 items removed/)).toBeInTheDocument();
+    expect(remove).toHaveBeenCalledOnce();
+  });
 });

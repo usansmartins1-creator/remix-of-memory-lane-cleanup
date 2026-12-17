@@ -1,4 +1,6 @@
 # Current work
+- [x] Include burst frames during deletion, skip undeletable targets, and avoid downloads for deletion sizes.
+- [x] Settle unavailable IDs without counting them as deleted, and provide a skip action for stuck cleanup.
 - [x] Cap similar-photo groups at six using closest visual matches, and align sample groups.
 - [x] Add grouping regressions: 63 app tests pass, plus 12 compiled Swift clustering cases (calendar tests excluded from the Linux harness).
 - [x] Remember reviewed group-photo IDs and keep a recoverable queue for unconfirmed deletions.
