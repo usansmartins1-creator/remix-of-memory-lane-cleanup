@@ -5,7 +5,7 @@ import { getPhotoProvider, scanSimilarPhotos, type PhotoAsset, type SimilarGroup
 import { formatBytes } from "@/lib/photos/metrics";
 import { useMetrics } from "@/lib/photos/use-metrics";
 import { Button } from "@/components/ui/button";
-import { EXTRA_SCREENSHOTS, keptScreenshotIds, nextDays, rememberScreenshot, similarDays, rememberGroup, pendingGroupDeletionIds, confirmGroupDeletions, discardPendingGroupDeletions } from "@/lib/photos/cleanup-state";
+import { EXTRA_SCREENSHOTS, keptScreenshotIds, rememberScreenshot, similarDays, rememberGroup, pendingGroupDeletionIds, confirmGroupDeletions, discardPendingGroupDeletions } from "@/lib/photos/cleanup-state";
 import { refreshDailyReminder } from "@/lib/photos/reminders";
 import { SimilarPicker } from "@/components/similar-picker";
 
@@ -37,7 +37,6 @@ export function Cleanup() {
   const [saving, setSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [day, setDay] = useState<Date | null>(null);
-  const [remainingDays, setRemainingDays] = useState<Date[]>([]);
   const [screenshotsOnly, setScreenshotsOnly] = useState(false);
   const [batch, setBatch] = useState(0);
   const [emptyBatch, setEmptyBatch] = useState(false);
@@ -160,17 +159,25 @@ export function Cleanup() {
     setStuck(false); setError(""); setStep("done");
   };
 
-  const startDay = async (dates: Date[]) => {
-    const target = dates[0];
-    if (!target || busy.current) return;
+  const startDay = async (target: Date) => {
+    if (busy.current) return;
     busy.current = true; setLoading(true); setError("");
     try {
       const scan = await scanSimilarPhotos(getPhotoProvider(), 30, target);
       const years = similarDays(scan.groups);
-      setDay(target); setRemainingDays(dates.slice(1));
+      setDay(target);
       setScreenshotsOnly(false); openGroupDay(years.flatMap((entry) => entry.groups), scan.diagnostics);
     } catch (e: unknown) { setError(e instanceof Error ? e.message : "That day's photos couldn't be loaded."); }
     finally { setLoading(false); busy.current = false; }
+  };
+  const nextDay = day ? new Date(day) : null;
+  if (nextDay) nextDay.setDate(nextDay.getDate() + 1);
+  const nextDateLabel = nextDay?.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const startScreenshots = () => {
+    setGroups([]); setShots([]); setError(""); setResult(null); setStuck(false);
+    setUnavailableCount(0); setToDelete([]); pendingShots.current = [];
+    setShotsRemoved({ count: 0, bytes: 0 }); setBatch(0); setEmptyBatch(false);
+    setChoice("screenshots"); setAttempt((a) => a + 1);
   };
   const acrossYears = step === "similar" || (step === "done" && !screenshotsOnly);
   const emptyGroupDay = !screenshotsOnly && !groups.length && result?.count === 0;
@@ -220,9 +227,9 @@ export function Cleanup() {
           <div className="rounded-2xl bg-card p-4"><HardDrive className="mx-auto h-5 w-5 text-primary" /><p className="mt-1 font-display text-2xl font-bold">{formatBytes(metrics.freedBytes)}</p><p className="text-xs text-muted-foreground">removed all-time</p></div>
         </div>
         <div className="mt-7 flex w-full flex-col gap-3">
-          {emptyGroupDay ? day && <Button onClick={() => startDay(nextDays(day, 1).slice(0, 1))}>Clean next day's photos</Button> : remainingDays.length > 0 ? <><p className="text-sm text-muted-foreground">{remainingDays.length} days left · Next: {remainingDays[0]?.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p><Button onClick={() => startDay(remainingDays)}>Continue to next day</Button></> : day && !screenshotsOnly && <><Button onClick={() => startDay(nextDays(day, -1))}>Clean 5 days before</Button><Button variant="outline" onClick={() => startDay(nextDays(day, 1))}>Clean 5 days ahead</Button></>}
+          {!screenshotsOnly && nextDay && <Button onClick={() => startDay(nextDay)}>{emptyGroupDay ? "Clean next day's photos" : `Clean ${nextDateLabel} photos`}</Button>}
           {screenshotsOnly && <Button variant="outline" onClick={() => moreScreenshots(true)}>Clean more screenshots</Button>}
-          {!emptyGroupDay && <Button variant="outline" onClick={() => { setChoice(null); setStep("choose"); setGroups([]); setShots([]); setError(""); setRemainingDays([]); setResult(null); setStuck(false); setUnavailableCount(0); }}>Choose another task</Button>}
+          {!emptyGroupDay && !screenshotsOnly && <Button variant="outline" onClick={startScreenshots}>Clean screenshots</Button>}
         </div>
         <Link to="/" className="mt-7 text-sm font-semibold text-primary">Back home</Link>
       </div>}

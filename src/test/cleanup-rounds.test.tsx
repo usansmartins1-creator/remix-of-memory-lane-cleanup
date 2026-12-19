@@ -189,6 +189,56 @@ describe("cleanup continuation", () => {
     expect(scans).toHaveBeenCalledTimes(1);
   });
 
+  it("offers one dated forward action after group cleanup and scans only when tapped", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 31, 12));
+    const p = new MockPhotoProvider();
+    const group = { id: "rollover", assets: Array.from({ length: 2 }, (_, i) => ({
+      id: `rollover-${i}`, uri: "data:image/jpeg;base64,sample", kind: "photo" as const,
+      takenAt: new Date(2024, 11, 31, 12, i).toISOString(), sizeBytes: 2048, width: 600, height: 600,
+    })) };
+    const scans = vi.spyOn(p, "getSimilarGroups").mockResolvedValueOnce([group]).mockResolvedValue([]);
+    vi.spyOn(p, "deleteAssets").mockImplementation(async (ids) => ({ deleted: ids, freedBytes: 2048 }));
+    setPhotoProvider(p);
+    render(<Cleanup />);
+    fireEvent.click(screen.getByRole("button", { name: /Group photos Keep/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep photo 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Finish cleanup" }));
+    await screen.findByRole("button", { name: "Clean Jan 1 photos" });
+    expect(scans).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Clean 5 days before" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clean 5 days ahead" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back home" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clean Jan 1 photos" }));
+    await screen.findByRole("heading", { name: "No similar photos on this day" });
+    expect(scans).toHaveBeenCalledTimes(2);
+    const requested = scans.mock.calls[1]?.[1];
+    expect(requested && dayKey(requested)).toBe(dayKey(new Date(2027, 0, 1, 12)));
+  });
+
+  it("opens today's screenshot cleanup directly after completing groups", async () => {
+    const p = new MockPhotoProvider();
+    const group = { id: "switch", assets: Array.from({ length: 2 }, (_, i) => ({
+      id: `switch-${i}`, uri: "data:image/jpeg;base64,sample", kind: "photo" as const,
+      takenAt: new Date(2024, 11, 19, 12, i).toISOString(), sizeBytes: 2048, width: 600, height: 600,
+    })) };
+    const scans = vi.spyOn(p, "getSimilarGroups").mockResolvedValue([group]);
+    const shots = vi.spyOn(p, "getScreenshots");
+    vi.spyOn(p, "deleteAssets").mockImplementation(async (ids) => ({ deleted: ids, freedBytes: 2048 }));
+    setPhotoProvider(p);
+    render(<Cleanup />);
+    fireEvent.click(screen.getByRole("button", { name: /Group photos Keep/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep photo 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Finish cleanup" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Clean screenshots" }));
+    await screen.findByRole("button", { name: "Keep" });
+    expect(shots).toHaveBeenCalledOnce();
+    const requested = shots.mock.calls[0]?.[1]?.date;
+    expect(requested && dayKey(requested)).toBe(dayKey(new Date()));
+    expect(scans).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("heading", { name: "Cleanup tasks" })).not.toBeInTheDocument();
+  });
+
   const stuckSetup = (result: (ids: string[]) => { deleted: string[]; freedBytes: number; unavailable?: string[] }) => {
     const p = new MockPhotoProvider();
     const group = { id: "g", assets: Array.from({ length: 3 }, (_, i) => ({
