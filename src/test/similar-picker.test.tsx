@@ -79,4 +79,25 @@ describe("similar photo decisions", () => {
     swipe(100, 220);
     expect(dialog.getByText(/Photo 1 of 5/)).toBeInTheDocument();
   });
+
+  it("keeps the current photo on short, cancelled, and outward edge swipes", () => {
+    render(<SimilarPicker groups={groups.slice(0, 1)} saving={false} onDone={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Preview photo 1" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const area = dialog.getByTestId("preview-swipe-area");
+    const pointer = (type: string, x: number) => fireEvent(area, new MouseEvent(type, { bubbles: true, clientX: x }));
+    pointer("pointerdown", 250);
+    pointer("pointermove", 220);
+    pointer("pointerup", 220);
+    expect(dialog.getByRole("img", { name: "Photo 1" })).toBeInTheDocument();
+    pointer("pointerdown", 250);
+    pointer("pointermove", 100);
+    pointer("pointercancel", 100);
+    pointer("pointerup", 100);
+    expect(dialog.getByRole("img", { name: "Photo 1" })).toBeInTheDocument();
+    pointer("pointerdown", 100);
+    pointer("pointerup", 250);
+    expect(dialog.getByRole("button", { name: "Previous photo" })).toBeDisabled();
+    expect(dialog.getByRole("img", { name: "Photo 1" })).toBeInTheDocument();
+  });
 });

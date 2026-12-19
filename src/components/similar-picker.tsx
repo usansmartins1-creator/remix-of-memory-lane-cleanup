@@ -10,6 +10,7 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
   const [keep, setKeep] = useState<Record<string, Set<string>>>({});
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [swipeDx, setSwipeDx] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const swipeStart = useRef<number | null>(null);
   const group = groups[g];
   if (!group) return null;
@@ -29,6 +30,7 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
     if (swipeStart.current === null || previewIndex === null) return;
     const dx = clientX - swipeStart.current;
     swipeStart.current = null;
+    setDragging(false);
     if (dx < -50 && previewIndex < group.assets.length - 1) setPreviewIndex(previewIndex + 1);
     else if (dx > 50 && previewIndex > 0) setPreviewIndex(previewIndex - 1);
     setSwipeDx(0);
@@ -78,7 +80,7 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
           {saving ? "Removing…" : g < groups.length - 1 ? "Next group" : "Finish cleanup"}
         </Button>
       </div>
-      <Dialog open={!!preview} onOpenChange={(open) => { if (!open) { setPreviewIndex(null); setSwipeDx(0); swipeStart.current = null; } }}>
+      <Dialog open={!!preview} onOpenChange={(open) => { if (!open) { setPreviewIndex(null); setSwipeDx(0); setDragging(false); swipeStart.current = null; } }}>
         <DialogContent className="safe-page inset-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-3 rounded-none border-0 px-4 shadow-none sm:rounded-none [&>button]:right-5 [&>button]:top-[calc(var(--app-safe-top)+1.5rem)]" onKeyDown={(e) => {
           if (previewIndex === null) return;
           if (e.key === "ArrowLeft") { e.preventDefault(); setPreviewIndex(Math.max(0, previewIndex - 1)); }
@@ -92,8 +94,9 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
             data-testid="preview-swipe-area"
             className="relative flex min-h-0 flex-1 touch-none select-none items-center justify-center overflow-hidden"
             onPointerDown={(e) => {
-              if ((e.target as HTMLElement).closest("button")) return;
+              if ((e.target as HTMLElement).closest("button") || e.button !== 0) return;
               swipeStart.current = e.clientX;
+              setDragging(true);
               try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
             }}
             onPointerMove={(e) => {
@@ -103,22 +106,33 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
               setSwipeDx(atEdge ? raw * 0.25 : raw);
             }}
             onPointerUp={(e) => endSwipe(e.clientX)}
-            onPointerCancel={() => { swipeStart.current = null; setSwipeDx(0); }}
+            onPointerCancel={() => { swipeStart.current = null; setSwipeDx(0); setDragging(false); }}
+            onLostPointerCapture={() => { swipeStart.current = null; setSwipeDx(0); setDragging(false); }}
           >
-            {preview && (
+            {preview && group.assets.map((asset, index) => (
               <img
-                src={preview.uri}
-                alt={`Photo ${(previewIndex ?? 0) + 1}`}
+                key={asset.id}
+                src={asset.uri}
+                alt={index === previewIndex ? `Photo ${index + 1}` : ""}
+                aria-hidden={index !== previewIndex}
                 draggable={false}
-                style={{ transform: `translateX(${swipeDx}px)`, transition: swipeStart.current !== null ? "none" : "transform 200ms ease" }}
-                className="h-full w-full object-contain"
+                width={asset.width}
+                height={asset.height}
+                fetchPriority={index === previewIndex ? "auto" : "low"}
+                style={{ transform: `translateX(calc(${(index - (previewIndex ?? 0)) * 100}% + ${swipeDx}px))` }}
+                className={`pointer-events-none absolute inset-0 h-full w-full object-contain ${dragging ? "transition-none" : "transition-transform duration-300 ease-out motion-reduce:transition-none"}`}
               />
-            )}
+            ))}
             <Button variant="secondary" size="icon" aria-label="Previous photo" title="Previous photo" disabled={previewIndex === 0} onClick={() => setPreviewIndex((i) => Math.max(0, (i ?? 0) - 1))} className="absolute left-0 h-10 w-10 rounded-full bg-background/90"><ChevronLeft /></Button>
             <Button variant="secondary" size="icon" aria-label="Next photo" title="Next photo" disabled={previewIndex === group.assets.length - 1} onClick={() => setPreviewIndex((i) => Math.min(group.assets.length - 1, (i ?? 0) + 1))} className="absolute right-0 h-10 w-10 rounded-full bg-background/90"><ChevronRight /></Button>
           </div>
           <div className="mx-auto flex w-full max-w-md shrink-0 flex-col gap-2">
-            <p className="text-center text-sm text-muted-foreground">{previewKept ? "Marked to keep" : "Marked for deletion"}</p>
+            <div className="flex justify-center" aria-live="polite">
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold shadow-sm ${previewKept ? "bg-success-soft text-success" : "bg-destructive/90 text-destructive-foreground"}`}>
+                {previewKept ? <Check className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
+                {previewKept ? "Marked to keep" : "Marked for deletion"}
+              </span>
+            </div>
             <Button variant={previewKept ? "secondary" : "default"} aria-label="Keep this photo" aria-pressed={previewKept} disabled={saving} onClick={() => { if (preview) toggle(preview.id); }} className={previewKept ? "bg-success-soft text-success" : ""}>
               {previewKept ? <Check /> : <Heart />} {previewKept ? "Keep selected" : "Keep this photo"}
             </Button>
