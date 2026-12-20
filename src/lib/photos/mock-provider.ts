@@ -1,4 +1,4 @@
-import type { PhotoAsset, PhotoLibraryProvider, SimilarGroup } from "./types";
+import type { PhotoAsset, PhotoLibraryProvider, SimilarGroup, SimilarScanResult } from "./types";
 import { onThisDay, sameDay, similarDays, reviewedGroupIds } from "./cleanup-state";
 
 const CAMERAS = ["iPhone 15 Pro", "Pixel 8", "Fujifilm X-T4", "Sony A7 III", "iPhone 12"];
@@ -65,6 +65,19 @@ export function buildMockLibrary(today = new Date()): PhotoAsset[] {
       });
     }
   }
+  // Video takes: a few clips of the same scene on today's date, this year and an earlier one.
+  for (const [year, takes] of [[thisYear, 3], [thisYear, 2], [thisYear - 1, 4]] as const) {
+    const scene = out.filter((a) => a.kind === "video").length;
+    for (let k = 0; k < takes; k++) {
+      const d = new Date(year, today.getMonth(), today.getDate(), 15, scene, k * 20);
+      if (d.getMonth() !== today.getMonth() || d.getDate() !== today.getDate()) continue;
+      out.push({
+        id: `take-${scene}-${k}`, burstId: `takes-${scene}`, uri: `${pic(`take${scene}`, 600, 600)}?v=${k}`, kind: "video",
+        takenAt: d.toISOString(), sizeBytes: Math.round((40 + r() * 140) * MB), width: 1080, height: 1920,
+        durationSeconds: Math.round(8 + r() * 70),
+      });
+    }
+  }
   return out;
 }
 
@@ -83,10 +96,14 @@ export class MockPhotoProvider implements PhotoLibraryProvider {
     const excluded = new Set(options?.excludeIds ?? []);
     return this.assets.filter((a) => a.kind === "screenshot" && !excluded.has(a.id) && (!options?.date || sameDay(new Date(a.takenAt), options.date))).slice(0, limit);
   }
-  async getSimilarGroups(limit: number, date = new Date()): Promise<SimilarGroup[]> {
+  async getSimilarGroups(limit: number, date = new Date()): Promise<SimilarGroup[]> { return this.similar("photo", limit, date); }
+  async getSimilarVideos(limit: number, date = new Date()): Promise<SimilarScanResult> {
+    return { groups: this.similar("video", limit, date), diagnostics: null };
+  }
+  private similar(kind: "photo" | "video", limit: number, date: Date): SimilarGroup[] {
     const map = new Map<string, PhotoAsset[]>();
     const excluded = new Set(reviewedGroupIds());
-    for (const a of this.assets) if (!excluded.has(a.id) && a.kind === "photo" && a.burstId && onThisDay(new Date(a.takenAt), date)) map.set(a.burstId, [...(map.get(a.burstId) ?? []), a]);
+    for (const a of this.assets) if (!excluded.has(a.id) && a.kind === kind && a.burstId && onThisDay(new Date(a.takenAt), date)) map.set(a.burstId, [...(map.get(a.burstId) ?? []), a]);
     // Sample burst images are equally similar; use stable order for ties.
     // Avoid leaving a seventh frame unreviewable: show five plus two.
     const groups = [...map].flatMap(([id, assets]) => {

@@ -20,4 +20,10 @@ export async function scanSimilarPhotos(p: PhotoLibraryProvider, limit: number, 
   return { ...scan, groups: unreviewedGroups(scan.groups) };
 }
 
+/** Providers without video support simply have no takes to review. */
+export async function scanSimilarVideos(p: PhotoLibraryProvider, limit: number, date: Date): Promise<SimilarScanResult> {
+  const scan = p.getSimilarVideos ? await p.getSimilarVideos(limit, date) : { groups: [], diagnostics: null };
+  return { ...scan, groups: unreviewedGroups(scan.groups) };
+}
+
 export * from "./types";

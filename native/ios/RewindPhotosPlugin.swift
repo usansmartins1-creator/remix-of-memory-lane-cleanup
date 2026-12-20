@@ -18,6 +18,7 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getOnThisDay", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getScreenshots", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSimilarGroups", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getSimilarVideos", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deleteAssets", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "scheduleReminder", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "cancelReminder", returnType: CAPPluginReturnPromise),
@@ -178,7 +179,13 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    @objc func getSimilarGroups(_ call: CAPPluginCall) {
+    @objc func getSimilarGroups(_ call: CAPPluginCall) { similarGroups(call, mediaType: .image) }
+
+    /// Similar takes: videos are compared by their poster frame, so nothing is decoded or downloaded in full.
+    @objc func getSimilarVideos(_ call: CAPPluginCall) { similarGroups(call, mediaType: .video) }
+
+    private func similarGroups(_ call: CAPPluginCall, mediaType: PHAssetMediaType) {
+        let noun = mediaType == .video ? "videos" : "photos"
         guard authorized(call) else { return }
         guard let day = requestedDay(call) else { call.reject("Invalid date"); return }
         let limit = max(0, min(call.getInt("limit") ?? 3, 30))
@@ -190,7 +197,7 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
             options.includeAllBurstAssets = true
             options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
             var candidates: [PHAsset] = []
-            PHAsset.fetchAssets(with: .image, options: options).enumerateObjects { asset, _, _ in
+            PHAsset.fetchAssets(with: mediaType, options: options).enumerateObjects { asset, _, _ in
                 guard let created = asset.creationDate, !asset.mediaSubtypes.contains(.photoScreenshot), !reviewed.contains(asset.localIdentifier),
                       SimilarPhotoGrouping.onThisDay(created, selected: day, calendar: calendar) else { return }
                 candidates.append(asset)
@@ -277,13 +284,13 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
                 work.notify(queue: .main) {
                     if displayFailed {
-                        call.reject("Similar photos were found, but couldn't be loaded. Check your iCloud connection and try again.")
+                        call.reject("Similar \(noun) were found, but couldn't be loaded. Check your iCloud connection and try again.")
                     } else {
                         call.resolve(["groups": clusters.indices.compactMap { output[$0] }, "diagnostics": diagnostics])
                     }
                 }
             } catch {
-                call.reject("Similar photos couldn't be checked. Make sure your iCloud photos are available, then try again.", nil, error)
+                call.reject("Similar \(noun) couldn't be checked. Make sure your iCloud \(noun) are available, then try again.", nil, error)
             }
         }
     }
@@ -317,7 +324,10 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func photoResource(_ asset: PHAsset) -> PHAssetResource? {
-        PHAssetResource.assetResources(for: asset).first(where: { $0.type == .photo || $0.type == .fullSizePhoto })
+        let video = asset.mediaType == .video
+        return PHAssetResource.assetResources(for: asset).first(where: {
+            video ? ($0.type == .video || $0.type == .fullSizeVideo) : ($0.type == .photo || $0.type == .fullSizePhoto)
+        })
     }
 
     /// Size from PhotoKit metadata only; 0 when iOS does not know it without downloading.
@@ -331,6 +341,8 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
         // PhotoKit metadata gives the size instantly; downloading the file just to count bytes made loading slow.
         let known = knownSize(asset)
         if known > 0 { completion(known); return }
+        // Never download a whole video just to count its bytes.
+        if asset.mediaType == .video { completion(0); return }
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = true
         let lock = NSLock()
@@ -357,11 +369,12 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
                     var row: [String: Any] = [
                         "id": asset.localIdentifier,
                         "uri": "data:image/jpeg;base64," + data.base64EncodedString(),
-                        "kind": asset.mediaSubtypes.contains(.photoScreenshot) ? "screenshot" : "photo",
+                        "kind": asset.mediaType == .video ? "video" : asset.mediaSubtypes.contains(.photoScreenshot) ? "screenshot" : "photo",
                         "takenAt": ISO8601DateFormatter().string(from: asset.creationDate ?? .distantPast),
                         "sizeBytes": bytes,
                         "width": asset.pixelWidth, "height": asset.pixelHeight
                     ]
+                    if asset.mediaType == .video { row["durationSeconds"] = asset.duration }
                     if let burst = asset.burstIdentifier { row["burstId"] = burst }
                     lock.lock(); rows[index] = row; lock.unlock()
                     group.leave()

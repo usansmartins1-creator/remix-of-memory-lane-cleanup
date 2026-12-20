@@ -6,7 +6,7 @@ export interface ExifInfo {
   shutter?: string;
   location?: string;
 }
-export type AssetKind = "photo" | "screenshot";
+export type AssetKind = "photo" | "screenshot" | "video";
 export interface PhotoAsset {
   id: string;
   uri: string;
@@ -18,6 +18,7 @@ export interface PhotoAsset {
   exif?: ExifInfo;
   burstId?: string; // optional PhotoKit burst metadata; visual groups do not require it
   caption?: string;
+  durationSeconds?: number; // videos only; `uri` is then a poster frame
 }
 export interface SimilarGroup {
   id: string;
@@ -43,6 +44,8 @@ export interface PhotoLibraryProvider {
   /** Matching month/day across years up to date's year; limit applies per exact day. Never mix years in a group. */
   getSimilarGroups(limit: number, date?: Date): Promise<SimilarGroup[]>;
   getSimilarScan?(limit: number, date?: Date): Promise<SimilarScanResult>;
+  /** Similar video takes, same date rules as getSimilarGroups. Optional so custom providers keep working. */
+  getSimilarVideos?(limit: number, date?: Date): Promise<SimilarScanResult>;
   /** `unavailable`: requested IDs that are already gone or that the device refuses to delete; never retry them. */
   deleteAssets(ids: string[]): Promise<{ deleted: string[]; freedBytes: number; unavailable?: string[] }>;
 }

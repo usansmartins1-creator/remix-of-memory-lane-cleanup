@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Heart, Trash2, Flame, HardDrive, Layers, Images, ChevronRight } from "lucide-react";
-import { getPhotoProvider, scanSimilarPhotos, type PhotoAsset, type SimilarGroup, type SimilarScanDiagnostics } from "@/lib/photos/service";
+import { ArrowLeft, Check, Heart, Trash2, Flame, HardDrive, Layers, Images, ChevronRight, Film } from "lucide-react";
+import { getPhotoProvider, scanSimilarPhotos, scanSimilarVideos, type PhotoAsset, type SimilarGroup, type SimilarScanDiagnostics } from "@/lib/photos/service";
 import { formatBytes } from "@/lib/photos/metrics";
 import { useMetrics } from "@/lib/photos/use-metrics";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { SimilarPicker } from "@/components/similar-picker";
 export const Route = createFileRoute("/cleanup")({
   head: () => ({ meta: [
     { title: "Daily Cleanup — Memory Lane" },
-    { name: "description", content: "Swipe through screenshots and pick the best of similar photos." },
+    { name: "description", content: "Swipe through screenshots and pick the best of similar photos and videos." },
     { property: "og:title", content: "Daily Cleanup — Memory Lane" },
     { property: "og:description", content: "Swipe through screenshots and pick the best of similar photos." },
     { property: "og:type", content: "website" },
@@ -26,7 +26,9 @@ type Step = "choose" | "screenshots" | "screenshot-review" | "similar" | "done";
 export function Cleanup() {
   const { metrics, record } = useMetrics();
   const [step, setStep] = useState<Step>("choose");
-  const [choice, setChoice] = useState<"screenshots" | "similar" | null>(null);
+  const [choice, setChoice] = useState<"screenshots" | "similar" | "videos" | null>(null);
+  const videos = choice === "videos";
+  const things = videos ? "videos" : "photos";
   const [shots, setShots] = useState<PhotoAsset[]>([]);
   const [groups, setGroups] = useState<SimilarGroup[]>([]);
   const [scanDiagnostics, setScanDiagnostics] = useState<SimilarScanDiagnostics | null>(null);
@@ -59,7 +61,7 @@ export function Cleanup() {
         const s = await p.getScreenshots(10, { date: today, excludeIds: keptScreenshotIds() });
         if (active) { setShots(s); setEmptyBatch(!s.length); setStep(s.length ? "screenshots" : "screenshot-review"); }
       } else {
-        const scan = await scanSimilarPhotos(p, 30, today);
+        const scan = await (choice === "videos" ? scanSimilarVideos : scanSimilarPhotos)(p, 30, today);
         if (active) openGroupDay(similarDays(scan.groups).flatMap((entry) => entry.groups), scan.diagnostics);
       }
     };
@@ -163,7 +165,7 @@ export function Cleanup() {
     if (busy.current) return;
     busy.current = true; setLoading(true); setError("");
     try {
-      const scan = await scanSimilarPhotos(getPhotoProvider(), 30, target);
+      const scan = await (videos ? scanSimilarVideos : scanSimilarPhotos)(getPhotoProvider(), 30, target);
       const years = similarDays(scan.groups);
       setDay(target);
       setScreenshotsOnly(false); openGroupDay(years.flatMap((entry) => entry.groups), scan.diagnostics);
@@ -190,7 +192,7 @@ export function Cleanup() {
         <Link to="/" aria-label="Back" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-card"><ArrowLeft className="h-5 w-5" /></Link>
         <div className="min-w-0 flex-1">
           <p className="text-xs uppercase tracking-widest text-primary">{step === "choose" ? "Make room for new memories" : dateLabel}</p>
-          <h1 className="font-display text-2xl font-bold">{step === "choose" ? "Cleanup tasks" : step === "screenshots" || step === "screenshot-review" ? "Screenshots" : step === "similar" ? "Memories to keep" : "Cleanup complete"}</h1>
+          <h1 className="font-display text-2xl font-bold">{step === "choose" ? "Cleanup tasks" : step === "screenshots" || step === "screenshot-review" ? "Screenshots" : step === "similar" ? (videos ? "Videos to keep" : "Memories to keep") : "Cleanup complete"}</h1>
         </div>
       </header>
       {loading && <p role="status" className="py-8 text-muted-foreground">Loading your photos…</p>}
@@ -199,6 +201,10 @@ export function Cleanup() {
         <button onClick={() => setChoice("similar")} className="glow-card flex items-center gap-4 rounded-3xl p-5 text-left transition active:scale-[0.98]">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"><Layers /></span>
           <span className="min-w-0 flex-1"><span className="block font-display text-xl font-bold">Group photos</span><span className="mt-1 block text-sm text-muted-foreground">Keep your favorites from similar photos across the years.</span></span><ChevronRight className="h-5 w-5 shrink-0 text-primary" />
+        </button>
+        <button onClick={() => setChoice("videos")} className="glass flex items-center gap-4 rounded-3xl border border-border p-5 text-left transition active:scale-[0.98]">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-secondary text-primary"><Film /></span>
+          <span className="min-w-0 flex-1"><span className="block font-display text-xl font-bold">Videos</span><span className="mt-1 block text-sm text-muted-foreground">Keep the best take of similar videos across the years.</span></span><ChevronRight className="h-5 w-5 shrink-0 text-primary" />
         </button>
         <button onClick={() => setChoice("screenshots")} className="glass flex items-center gap-4 rounded-3xl border border-border p-5 text-left transition active:scale-[0.98]">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-secondary text-primary"><Images /></span>
@@ -218,8 +224,8 @@ export function Cleanup() {
       {!loading && step === "similar" && !groups.length && error && <Button disabled={saving} onClick={() => finish([])}>Retry cleanup</Button>}
       {!loading && step === "done" && result && <div className="flex flex-1 flex-col items-center justify-center py-8 text-center animate-in fade-in zoom-in-95">
         <div className="grid h-20 w-20 place-items-center rounded-full bg-accent text-accent-foreground"><Check className="h-10 w-10" /></div>
-        <h2 className="mt-5 font-display text-3xl font-bold">{!screenshotsOnly && !groups.length && !result.count ? "No similar photos on this day" : `${formatBytes(result.bytes)} removed`}</h2>
-        {!screenshotsOnly && !groups.length && !result.count && <p className="mt-3 text-sm text-muted-foreground">{scanDiagnostics ? similarEmptyCopy(scanDiagnostics) : "Nothing to clean up on this date across the years."}</p>}
+        <h2 className="mt-5 font-display text-3xl font-bold">{!screenshotsOnly && !groups.length && !result.count ? `No similar ${things} on this day` : `${formatBytes(result.bytes)} removed`}</h2>
+        {!screenshotsOnly && !groups.length && !result.count && <p className="mt-3 text-sm text-muted-foreground">{scanDiagnostics && !videos ? similarEmptyCopy(scanDiagnostics) : "Nothing to clean up on this date across the years."}</p>}
         <p className="text-muted-foreground">{result.count} items removed · {dateLabel}</p>
         {unavailableCount > 0 && <p className="mt-3 text-sm text-muted-foreground">{unavailableCount} photos were already unavailable or couldn't be deleted by iOS. They weren't counted as removed.</p>}
         <div className="mt-6 grid w-full grid-cols-2 gap-3">
@@ -227,7 +233,7 @@ export function Cleanup() {
           <div className="rounded-2xl bg-card p-4"><HardDrive className="mx-auto h-5 w-5 text-primary" /><p className="mt-1 font-display text-2xl font-bold">{formatBytes(metrics.freedBytes)}</p><p className="text-xs text-muted-foreground">removed all-time</p></div>
         </div>
         <div className="mt-7 flex w-full flex-col gap-3">
-          {!screenshotsOnly && nextDay && <Button onClick={() => startDay(nextDay)}>{emptyGroupDay ? "Clean next day's photos" : `Clean ${nextDateLabel} photos`}</Button>}
+          {!screenshotsOnly && nextDay && <Button onClick={() => startDay(nextDay)}>{emptyGroupDay ? `Clean next day's ${things}` : `Clean ${nextDateLabel} ${things}`}</Button>}
           {screenshotsOnly && <Button variant="outline" onClick={() => moreScreenshots(true)}>Clean more screenshots</Button>}
           {!emptyGroupDay && !screenshotsOnly && <Button variant="outline" onClick={startScreenshots}>Clean screenshots</Button>}
         </div>

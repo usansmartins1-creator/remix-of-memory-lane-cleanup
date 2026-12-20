@@ -37,18 +37,21 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
   };
   const preview = previewIndex === null ? undefined : group.assets[previewIndex];
   const previewKept = preview ? sel.has(preview.id) : false;
+  const video = group.assets[0]?.kind === "video";
+  const noun = video ? "video" : "photo";
+  const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
   const loc = group.assets[0]?.exif?.location;
   const date = group.assets[0] && new Date(group.assets[0].takenAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 
   return (
     <div className="flex flex-1 flex-col">
-      <p className="mb-3 font-display text-lg font-bold">Pick images to keep <span className="text-primary">({sel.size} kept)</span></p>
+      <p className="mb-3 font-display text-lg font-bold">Pick {video ? "videos" : "images"} to keep <span className="text-primary">({sel.size} kept)</span></p>
       <div className="grid grid-cols-2 gap-3">
         {group.assets.map((a, index) => {
           const on = sel.has(a.id);
           return (
             <div key={a.id} className={`relative aspect-square overflow-hidden rounded-xl ring-2 ${on ? "ring-success" : "ring-destructive/40"}`}>
-              <Button variant="ghost" onClick={() => toggle(a.id)} disabled={saving} aria-label={`Keep photo ${index + 1}`} aria-pressed={on} className="h-full w-full rounded-none p-0 disabled:opacity-60">
+              <Button variant="ghost" onClick={() => toggle(a.id)} disabled={saving} aria-label={`Keep ${noun} ${index + 1}`} aria-pressed={on} className="h-full w-full rounded-none p-0 disabled:opacity-60">
                 <img src={a.uri} alt="" className="h-full w-full object-cover" />
                 {on ? (
                   <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success shadow-sm">
@@ -59,8 +62,9 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
                     <Trash2 className="h-3.5 w-3.5" /> Delete
                   </span>
                 )}
+                {video && <span className="absolute bottom-2 left-2 rounded-full bg-scrim px-2 py-0.5 text-xs font-semibold text-photo-foreground">{clock(a.durationSeconds ?? 0)} · {formatBytes(a.sizeBytes)}</span>}
               </Button>
-              <Button variant="secondary" size="icon" onClick={() => setPreviewIndex(index)} aria-label={`Preview photo ${index + 1}`} title="Enlarge photo" className="absolute bottom-1 right-1 h-8 w-8 rounded-full bg-background/90 text-foreground"><Maximize2 className="h-4 w-4" /></Button>
+              <Button variant="secondary" size="icon" onClick={() => setPreviewIndex(index)} aria-label={`Preview ${noun} ${index + 1}`} title={`Enlarge ${noun}`} className="absolute bottom-1 right-1 h-8 w-8 rounded-full bg-background/90 text-foreground"><Maximize2 className="h-4 w-4" /></Button>
             </div>
           );
         })}
@@ -69,7 +73,7 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
       <div className="glass mt-auto rounded-3xl border border-border p-4">
         <div className="mb-2 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-3">
           <p className="text-sm font-semibold text-primary">Group {g + 1} of {groups.length}</p>
-          <p className="truncate text-right text-xs text-muted-foreground">{group.assets.length} shots{loc ? ` · ${loc}` : ""}</p>
+          <p className="truncate text-right text-xs text-muted-foreground">{group.assets.length} {video ? "takes" : "shots"}{loc ? ` · ${loc}` : ""}</p>
         </div>
         <div className="mb-4 flex gap-1" role="progressbar" aria-valuemin={1} aria-valuemax={groups.length} aria-valuenow={g + 1} aria-label={`Group ${g + 1} of ${groups.length}`}>
           {groups.map((gr, i) => (
@@ -88,7 +92,7 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
         }}>
           <div className="shrink-0 pr-10">
             <DialogTitle className="font-display">{date}</DialogTitle>
-            <DialogDescription className="mt-2">Photo {(previewIndex ?? 0) + 1} of {group.assets.length} · {sel.size} kept</DialogDescription>
+            <DialogDescription className="mt-2">{video ? "Video" : "Photo"} {(previewIndex ?? 0) + 1} of {group.assets.length}{video && preview ? ` · ${clock(preview.durationSeconds ?? 0)} · ${formatBytes(preview.sizeBytes)}` : ""} · {sel.size} kept</DialogDescription>
           </div>
           <div
             data-testid="preview-swipe-area"
@@ -113,7 +117,7 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
               <img
                 key={asset.id}
                 src={asset.uri}
-                alt={index === previewIndex ? `Photo ${index + 1}` : ""}
+                alt={index === previewIndex ? `${video ? "Video" : "Photo"} ${index + 1}` : ""}
                 aria-hidden={index !== previewIndex}
                 draggable={false}
                 width={asset.width}
@@ -123,8 +127,8 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
                 className={`pointer-events-none absolute inset-0 h-full w-full object-contain ${dragging ? "transition-none" : "transition-transform duration-300 ease-out motion-reduce:transition-none"}`}
               />
             ))}
-            <Button variant="secondary" size="icon" aria-label="Previous photo" title="Previous photo" disabled={previewIndex === 0} onClick={() => setPreviewIndex((i) => Math.max(0, (i ?? 0) - 1))} className="absolute left-0 h-10 w-10 rounded-full bg-background/90"><ChevronLeft /></Button>
-            <Button variant="secondary" size="icon" aria-label="Next photo" title="Next photo" disabled={previewIndex === group.assets.length - 1} onClick={() => setPreviewIndex((i) => Math.min(group.assets.length - 1, (i ?? 0) + 1))} className="absolute right-0 h-10 w-10 rounded-full bg-background/90"><ChevronRight /></Button>
+            <Button variant="secondary" size="icon" aria-label={`Previous ${noun}`} title={`Previous ${noun}`} disabled={previewIndex === 0} onClick={() => setPreviewIndex((i) => Math.max(0, (i ?? 0) - 1))} className="absolute left-0 h-10 w-10 rounded-full bg-background/90"><ChevronLeft /></Button>
+            <Button variant="secondary" size="icon" aria-label={`Next ${noun}`} title={`Next ${noun}`} disabled={previewIndex === group.assets.length - 1} onClick={() => setPreviewIndex((i) => Math.min(group.assets.length - 1, (i ?? 0) + 1))} className="absolute right-0 h-10 w-10 rounded-full bg-background/90"><ChevronRight /></Button>
           </div>
           <div className="mx-auto flex w-full max-w-md shrink-0 flex-col gap-2">
             <div className="flex justify-center" aria-live="polite">
@@ -133,8 +137,8 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
                 {previewKept ? "Marked to keep" : "Marked for deletion"}
               </span>
             </div>
-            <Button variant={previewKept ? "secondary" : "default"} aria-label="Keep this photo" aria-pressed={previewKept} disabled={saving} onClick={() => { if (preview) toggle(preview.id); }} className={previewKept ? "bg-success-soft text-success" : ""}>
-              {previewKept ? <Check /> : <Heart />} {previewKept ? "Keep selected" : "Keep this photo"}
+            <Button variant={previewKept ? "secondary" : "default"} aria-label={`Keep this ${noun}`} aria-pressed={previewKept} disabled={saving} onClick={() => { if (preview) toggle(preview.id); }} className={previewKept ? "bg-success-soft text-success" : ""}>
+              {previewKept ? <Check /> : <Heart />} {previewKept ? "Keep selected" : `Keep this ${noun}`}
             </Button>
           </div>
         </DialogContent>

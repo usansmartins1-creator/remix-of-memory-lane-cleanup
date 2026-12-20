@@ -25,6 +25,7 @@ describe("cleanup continuation", () => {
     expect(screen.getByRole("heading", { name: "Cleanup tasks" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Group photos Keep/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Screenshots Swipe/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Videos Keep the best take/ })).toBeInTheDocument();
     expect(shots).not.toHaveBeenCalled();
     expect(scans).not.toHaveBeenCalled();
   });
@@ -82,6 +83,30 @@ describe("cleanup continuation", () => {
     await screen.findByRole("button", { name: "Keep" });
     expect(shots).toHaveBeenCalledOnce();
     expect(scans).toHaveBeenCalledOnce();
+  });
+
+  it("cleans similar video takes separately from photos and deletes only the takes not kept", async () => {
+    const p = new MockPhotoProvider();
+    const photoScans = vi.spyOn(p, "getSimilarGroups");
+    const remove = vi.spyOn(p, "deleteAssets");
+    const takes = (await p.getSimilarVideos(30)).groups;
+    expect(takes.length).toBeGreaterThan(0);
+    expect(takes.every((g) => g.assets.every((a) => a.kind === "video"))).toBe(true);
+    expect((await p.getSimilarGroups(30)).some((g) => g.assets.some((a) => a.kind === "video"))).toBe(false);
+    expect((await p.getOnThisDay(new Date())).some((a) => a.kind === "video")).toBe(false);
+    photoScans.mockClear();
+    setPhotoProvider(p);
+    render(<Cleanup />);
+    fireEvent.click(screen.getByRole("button", { name: /Videos Keep the best take/ }));
+    expect(await screen.findByRole("heading", { name: "Videos to keep" })).toBeInTheDocument();
+    for (let i = 0; i < takes.length; i++) {
+      fireEvent.click(await screen.findByRole("button", { name: "Keep video 1" }));
+      fireEvent.click(screen.getByRole("button", { name: i < takes.length - 1 ? "Next group" : "Finish cleanup" }));
+    }
+    await screen.findByRole("heading", { name: "Cleanup complete" });
+    expect(photoScans).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledWith(takes.flatMap((g) => g.assets.slice(1).map((a) => a.id)));
+    expect(screen.getByRole("button", { name: /^Clean .+ videos$/ })).toBeInTheDocument();
   });
 
   it("preserves saved deletion choices after cancellation and reopening", async () => {

@@ -7,6 +7,7 @@ export interface NativePhotosBridge {
   getOnThisDay(options: { date: string }): Promise<{ assets: PhotoAsset[] }>;
   getScreenshots(options: { limit: number; excludeIds?: string[]; date?: string }): Promise<{ assets: PhotoAsset[] }>;
   getSimilarGroups(options: { limit: number; date: string; excludeIds?: string[] }): Promise<{ groups: SimilarGroup[]; diagnostics?: SimilarScanDiagnostics }>;
+  getSimilarVideos(options: { limit: number; date: string; excludeIds?: string[] }): Promise<{ groups: SimilarGroup[]; diagnostics?: SimilarScanDiagnostics }>;
   deleteAssets(options: { ids: string[] }): Promise<{ deleted: string[]; freedBytes: number; unavailable?: string[] }>;
 }
 
@@ -52,6 +53,12 @@ export class NativePhotoProvider implements PhotoLibraryProvider {
     await this.requirePermission();
     const excluded = reviewedGroupIds();
     const result = await this.bridge.getSimilarGroups({ limit, date: localDate(date), ...(excluded.length ? { excludeIds: excluded } : {}) });
+    return { groups: unreviewedGroups(result.groups), diagnostics: result.diagnostics ?? null };
+  }
+  async getSimilarVideos(limit: number, date = new Date()): Promise<SimilarScanResult> {
+    await this.requirePermission();
+    const excluded = reviewedGroupIds();
+    const result = await this.bridge.getSimilarVideos({ limit, date: localDate(date), ...(excluded.length ? { excludeIds: excluded } : {}) });
     return { groups: unreviewedGroups(result.groups), diagnostics: result.diagnostics ?? null };
   }
   async getSimilarGroups(limit: number, date = new Date()) {

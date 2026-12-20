@@ -8,6 +8,7 @@ function bridge(status: "authorized" | "limited" | "denied" = "authorized"): Nat
     getOnThisDay: vi.fn().mockResolvedValue({ assets: [{ id: "real-ios-photo" }] }),
     getScreenshots: vi.fn().mockResolvedValue({ assets: [] }),
     getSimilarGroups: vi.fn().mockResolvedValue({ groups: [] }),
+    getSimilarVideos: vi.fn().mockResolvedValue({ groups: [] }),
     deleteAssets: vi.fn().mockResolvedValue({ deleted: ["real-ios-photo"], freedBytes: 2048 }),
   };
 }
@@ -58,6 +59,13 @@ describe("native photo access", () => {
     const api = bridge();
     await new NativePhotoProvider(api).getSimilarGroups(1, new Date(2026, 11, 12));
     expect(api.getSimilarGroups).toHaveBeenCalledWith({ date: "2026-12-12", limit: 1, excludeIds: ["reviewed-a", "reviewed-b"] });
+  });
+
+  it("scans videos for the selected day through their own bridge call", async () => {
+    const api = bridge();
+    await new NativePhotoProvider(api).getSimilarVideos(30, new Date(2026, 11, 20));
+    expect(api.getSimilarVideos).toHaveBeenCalledWith({ limit: 30, date: "2026-12-20" });
+    expect(api.getSimilarGroups).not.toHaveBeenCalled();
   });
 
   it("preserves native diagnostics when a day has no matching groups", async () => {
