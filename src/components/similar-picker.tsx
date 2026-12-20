@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Heart, Maximize2, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Heart, Maximize2, Play, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { formatBytes } from "@/lib/photos/metrics";
 import type { PhotoAsset, SimilarGroup } from "@/lib/photos/types";
+import { getPhotoProvider } from "@/lib/photos/service";
 
 export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: SimilarGroup[]; onDone: (del: PhotoAsset[]) => void; saving: boolean; onReview?: (group: SimilarGroup, kept: Set<string>) => boolean }) {
   const [g, setG] = useState(0);
@@ -12,6 +13,12 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
   const [swipeDx, setSwipeDx] = useState(0);
   const [dragging, setDragging] = useState(false);
   const swipeStart = useRef<number | null>(null);
+  const [playback, setPlayback] = useState<{ id: string; url?: string; error?: string } | null>(null);
+  const playbackRequest = useRef(0);
+  useEffect(() => {
+    playbackRequest.current++;
+    setPlayback(null);
+  }, [previewIndex, g]);
   const group = groups[g];
   if (!group) return null;
   const sel = keep[group.id] ?? new Set<string>();
@@ -37,6 +44,21 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
   };
   const preview = previewIndex === null ? undefined : group.assets[previewIndex];
   const previewKept = preview ? sel.has(preview.id) : false;
+  const playVideo = async () => {
+    if (!preview) return;
+    const id = preview.id;
+    const request = ++playbackRequest.current;
+    setPlayback({ id });
+    try {
+      const provider = getPhotoProvider();
+      if (!provider.getVideoSource) throw new Error("Video playback isn't supported by this photo connection.");
+      const url = await provider.getVideoSource(id);
+      if (request === playbackRequest.current) setPlayback({ id, url });
+    } catch {
+      if (request === playbackRequest.current) setPlayback({ id, error: "This video couldn't be opened. Check your connection and try again." });
+    }
+  };
+  const activePlayback = playback?.id === preview?.id ? playback : null;
   const video = group.assets[0]?.kind === "video";
   const noun = video ? "video" : "photo";
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
@@ -86,7 +108,7 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
       </div>
       <Dialog open={!!preview} onOpenChange={(open) => { if (!open) { setPreviewIndex(null); setSwipeDx(0); setDragging(false); swipeStart.current = null; } }}>
         <DialogContent className="safe-page inset-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-3 rounded-none border-0 px-4 shadow-none sm:rounded-none [&>button]:right-5 [&>button]:top-[calc(var(--app-safe-top)+1.5rem)]" onKeyDown={(e) => {
-          if (previewIndex === null) return;
+          if (previewIndex === null || (e.target as HTMLElement).closest("video")) return;
           if (e.key === "ArrowLeft") { e.preventDefault(); setPreviewIndex(Math.max(0, previewIndex - 1)); }
           if (e.key === "ArrowRight") { e.preventDefault(); setPreviewIndex(Math.min(group.assets.length - 1, previewIndex + 1)); }
         }}>
@@ -98,7 +120,7 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
             data-testid="preview-swipe-area"
             className="relative flex min-h-0 flex-1 touch-none select-none items-center justify-center overflow-hidden"
             onPointerDown={(e) => {
-              if ((e.target as HTMLElement).closest("button") || e.button !== 0) return;
+              if ((e.target as HTMLElement).closest("button, video") || e.button !== 0) return;
               swipeStart.current = e.clientX;
               setDragging(true);
               try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
@@ -127,16 +149,23 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
                 className={`pointer-events-none absolute inset-0 h-full w-full object-contain ${dragging ? "transition-none" : "transition-transform duration-300 ease-out motion-reduce:transition-none"}`}
               />
             ))}
-            <Button variant="secondary" size="icon" aria-label={`Previous ${noun}`} title={`Previous ${noun}`} disabled={previewIndex === 0} onClick={() => setPreviewIndex((i) => Math.max(0, (i ?? 0) - 1))} className="absolute left-0 h-10 w-10 rounded-full bg-background/90"><ChevronLeft /></Button>
-            <Button variant="secondary" size="icon" aria-label={`Next ${noun}`} title={`Next ${noun}`} disabled={previewIndex === group.assets.length - 1} onClick={() => setPreviewIndex((i) => Math.min(group.assets.length - 1, (i ?? 0) + 1))} className="absolute right-0 h-10 w-10 rounded-full bg-background/90"><ChevronRight /></Button>
-          </div>
-          <div className="mx-auto flex w-full max-w-md shrink-0 flex-col gap-2">
-            <div className="flex justify-center" aria-live="polite">
+            {video && preview && activePlayback?.url && (
+              <video key={preview.id} aria-label={`Video ${previewIndex! + 1} playback`} src={activePlayback.url} poster={preview.uri} controls autoPlay playsInline preload="none" className="absolute inset-0 h-full w-full object-contain" onError={() => setPlayback({ id: preview.id, error: "This video couldn't be played. Try again." })} />
+            )}
+            <div className="pointer-events-none absolute left-3 top-3 z-10" aria-live="polite">
               <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold shadow-sm ${previewKept ? "bg-success-soft text-success" : "bg-destructive/90 text-destructive-foreground"}`}>
                 {previewKept ? <Check className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
                 {previewKept ? "Marked to keep" : "Marked for deletion"}
               </span>
             </div>
+            {video && !activePlayback?.url && <div className="absolute flex max-w-xs flex-col items-center gap-3">
+              {activePlayback?.error && <p role="alert" className="rounded-xl bg-background/95 p-3 text-center text-sm text-destructive">{activePlayback.error}</p>}
+              <Button onClick={playVideo} disabled={!!activePlayback && !activePlayback.error} className="rounded-full"><Play />{activePlayback && !activePlayback.error ? "Opening video…" : "Play video"}</Button>
+            </div>}
+            <Button variant="secondary" size="icon" aria-label={`Previous ${noun}`} title={`Previous ${noun}`} disabled={previewIndex === 0} onClick={() => setPreviewIndex((i) => Math.max(0, (i ?? 0) - 1))} className="absolute left-0 h-10 w-10 rounded-full bg-background/90"><ChevronLeft /></Button>
+            <Button variant="secondary" size="icon" aria-label={`Next ${noun}`} title={`Next ${noun}`} disabled={previewIndex === group.assets.length - 1} onClick={() => setPreviewIndex((i) => Math.min(group.assets.length - 1, (i ?? 0) + 1))} className="absolute right-0 h-10 w-10 rounded-full bg-background/90"><ChevronRight /></Button>
+          </div>
+          <div className="mx-auto flex w-full max-w-md shrink-0 flex-col gap-2">
             <Button variant={previewKept ? "secondary" : "default"} aria-label={`Keep this ${noun}`} aria-pressed={previewKept} disabled={saving} onClick={() => { if (preview) toggle(preview.id); }} className={previewKept ? "bg-success-soft text-success" : ""}>
               {previewKept ? <Check /> : <Heart />} {previewKept ? "Keep selected" : `Keep this ${noun}`}
             </Button>

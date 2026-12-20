@@ -9,6 +9,7 @@ function bridge(status: "authorized" | "limited" | "denied" = "authorized"): Nat
     getScreenshots: vi.fn().mockResolvedValue({ assets: [] }),
     getSimilarGroups: vi.fn().mockResolvedValue({ groups: [] }),
     getSimilarVideos: vi.fn().mockResolvedValue({ groups: [] }),
+    getVideoSource: vi.fn().mockResolvedValue({ url: "file:///private/video.mov" }),
     deleteAssets: vi.fn().mockResolvedValue({ deleted: ["real-ios-photo"], freedBytes: 2048 }),
   };
 }
@@ -74,6 +75,17 @@ describe("native photo access", () => {
     vi.mocked(api.getSimilarGroups).mockResolvedValue({ groups: [], diagnostics });
     const result = await new NativePhotoProvider(api).getSimilarScan(30, new Date(2026, 11, 4));
     expect(result).toEqual({ groups: [], diagnostics });
+  });
+  it("loads playable video only on request and checks photo permission", async () => {
+    const api = bridge();
+    const provider = new NativePhotoProvider(api);
+    await provider.getSimilarVideos(30);
+    expect(api.getVideoSource).not.toHaveBeenCalled();
+    expect(await provider.getVideoSource("real-video")).toBe(Capacitor.convertFileSrc("file:///private/video.mov"));
+    expect(api.getVideoSource).toHaveBeenCalledWith({ id: "real-video" });
+    const denied = bridge("denied");
+    await expect(new NativePhotoProvider(denied).getVideoSource("real-video")).rejects.toThrow("Photo access is off");
+    expect(denied.getVideoSource).not.toHaveBeenCalled();
   });
 
   it("preserves separate Dec 5 2024 and Dec 5 2023 native groups", async () => {

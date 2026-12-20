@@ -1,4 +1,4 @@
-import { registerPlugin } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { PhotoAsset, PhotoLibraryProvider, SimilarGroup, SimilarScanDiagnostics, SimilarScanResult } from "./types";
 import { reviewedGroupIds, unreviewedGroups } from "./cleanup-state";
 
@@ -8,6 +8,7 @@ export interface NativePhotosBridge {
   getScreenshots(options: { limit: number; excludeIds?: string[]; date?: string }): Promise<{ assets: PhotoAsset[] }>;
   getSimilarGroups(options: { limit: number; date: string; excludeIds?: string[] }): Promise<{ groups: SimilarGroup[]; diagnostics?: SimilarScanDiagnostics }>;
   getSimilarVideos(options: { limit: number; date: string; excludeIds?: string[] }): Promise<{ groups: SimilarGroup[]; diagnostics?: SimilarScanDiagnostics }>;
+  getVideoSource(options: { id: string }): Promise<{ url: string }>;
   deleteAssets(options: { ids: string[] }): Promise<{ deleted: string[]; freedBytes: number; unavailable?: string[] }>;
 }
 
@@ -63,6 +64,11 @@ export class NativePhotoProvider implements PhotoLibraryProvider {
   }
   async getSimilarGroups(limit: number, date = new Date()) {
     return (await this.getSimilarScan(limit, date)).groups;
+  }
+  async getVideoSource(id: string) {
+    await this.requirePermission();
+    const { url } = await this.bridge.getVideoSource({ id });
+    return Capacitor.convertFileSrc(url);
   }
   async deleteAssets(ids: string[]) {
     if (!ids.length) return { deleted: [], freedBytes: 0 };

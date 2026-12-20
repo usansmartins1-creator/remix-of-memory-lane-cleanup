@@ -46,6 +46,8 @@ export interface PhotoLibraryProvider {
   getSimilarScan?(limit: number, date?: Date): Promise<SimilarScanResult>;
   /** Similar video takes, same date rules as getSimilarGroups. Optional so custom providers keep working. */
   getSimilarVideos?(limit: number, date?: Date): Promise<SimilarScanResult>;
+  /** Resolve playable media only after the user asks to play a video. */
+  getVideoSource?(id: string): Promise<string>;
   /** `unavailable`: requested IDs that are already gone or that the device refuses to delete; never retry them. */
   deleteAssets(ids: string[]): Promise<{ deleted: string[]; freedBytes: number; unavailable?: string[] }>;
 }

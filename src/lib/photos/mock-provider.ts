@@ -100,6 +100,11 @@ export class MockPhotoProvider implements PhotoLibraryProvider {
   async getSimilarVideos(limit: number, date = new Date()): Promise<SimilarScanResult> {
     return { groups: this.similar("video", limit, date), diagnostics: null };
   }
+  async getVideoSource(id: string) {
+    if (!this.assets.some((asset) => asset.id === id && asset.kind === "video")) throw new Error("This video is no longer available.");
+    // Public CC0 demo clip, never used for a native photo-library asset.
+    return "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
+  }
   private similar(kind: "photo" | "video", limit: number, date: Date): SimilarGroup[] {
     const map = new Map<string, PhotoAsset[]>();
     const excluded = new Set(reviewedGroupIds());
