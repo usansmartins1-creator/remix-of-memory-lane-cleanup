@@ -1,7 +1,9 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SimilarPicker } from "@/components/similar-picker";
 import type { PhotoAsset, SimilarGroup } from "@/lib/photos/types";
+import { setPhotoProvider } from "@/lib/photos/service";
+import { MockPhotoProvider } from "@/lib/photos/mock-provider";
 
 const groups: SimilarGroup[] = [2024, 2023].map((year) => ({
   id: `group-${year}`,
@@ -14,6 +16,54 @@ const groups: SimilarGroup[] = [2024, 2023].map((year) => ({
 afterEach(cleanup);
 
 describe("similar photo decisions", () => {
+  it("requests video only after Play and stops displaying it when navigating", async () => {
+    const provider = new MockPhotoProvider();
+    const source = vi.spyOn(provider, "getVideoSource").mockResolvedValue("https://example.com/clip.mp4");
+    setPhotoProvider(provider);
+    const videos = groups.slice(0, 1).map((group) => ({ ...group, assets: group.assets.map((asset) => ({ ...asset, kind: "video" as const })) }));
+    render(<SimilarPicker groups={videos} saving={false} onDone={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Preview video 1" }));
+    expect(source).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Play video" }));
+    await waitFor(() => expect(screen.getByLabelText("Video 1 playback")).toHaveAttribute("src", "https://example.com/clip.mp4"));
+    expect(source).toHaveBeenCalledWith("2024-0");
+    fireEvent.click(screen.getByRole("button", { name: "Keep this video" }));
+    expect(screen.getByRole("button", { name: "Keep this video" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Next video" }));
+    expect(screen.queryByLabelText("Video 1 playback")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Play video" })).toBeEnabled();
+    expect(source).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not attach a late video response to another preview", async () => {
+    const provider = new MockPhotoProvider();
+    let resolve!: (url: string) => void;
+    vi.spyOn(provider, "getVideoSource").mockReturnValue(new Promise<string>((done) => { resolve = done; }));
+    setPhotoProvider(provider);
+    const videos = groups.slice(0, 1).map((group) => ({ ...group, assets: group.assets.map((asset) => ({ ...asset, kind: "video" as const })) }));
+    render(<SimilarPicker groups={videos} saving={false} onDone={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Preview video 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Play video" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next video" }));
+    await act(async () => { resolve("https://example.com/old.mp4"); });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Play video" })).toBeEnabled());
+    expect(screen.queryByLabelText("Video 2 playback")).not.toBeInTheDocument();
+  });
+
+  it("allows retrying a video that fails to open without changing keep decisions", async () => {
+    const provider = new MockPhotoProvider();
+    const source = vi.spyOn(provider, "getVideoSource").mockRejectedValueOnce(new Error("offline")).mockResolvedValue("https://example.com/retry.mp4");
+    setPhotoProvider(provider);
+    const videos = groups.slice(0, 1).map((group) => ({ ...group, assets: group.assets.map((asset) => ({ ...asset, kind: "video" as const })) }));
+    render(<SimilarPicker groups={videos} saving={false} onDone={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Preview video 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Play video" }));
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: "Keep this video" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Play video" }));
+    await waitFor(() => expect(screen.getByLabelText("Video 1 playback")).toHaveAttribute("src", "https://example.com/retry.mp4"));
+    expect(source).toHaveBeenCalledTimes(2);
+  });
   it("permits zero keeps for every group and sends every photo for deletion", () => {
     const done = vi.fn<(assets: PhotoAsset[]) => void>();
     render(<SimilarPicker groups={groups} saving={false} onDone={done} />);

@@ -90,6 +90,7 @@ until the plugin is compiled and tested on a device.
   for metrics (0 if the resource cannot be read, never guessed). iCloud-only
   images require network access and can take longer to load.
 - `getSimilarVideos` takes the same options as `getSimilarGroups` and groups similar video takes by comparing poster frames; rows carry `kind: "video"`, `durationSeconds`, and a poster-frame `uri`. Sizes come from metadata only.
+- Expanded video previews offer **Play video**, with inline playback controls and the same keep/delete badge over the media. `getVideoSource({ id })` requests only the selected video from PhotoKit after Play is tapped; iCloud-only videos may download at that point. Ordinary videos play from their local URL; edited compositions are temporarily exported as MP4 for playback, with the previous export removed after a replacement succeeds. Nothing is uploaded. Rebuild the wrapper to add this bridge method; test local, iCloud-only, edited videos, playback sound, navigation, and closing the preview on iPhone. Browser samples play a public CC0 flower clip rather than real library videos.
 - `deleteAssets` fetches burst frames too and returns `unavailable` for IDs that
   are already gone or that iOS will not delete; the app settles those instead
   of retrying, and offers "Skip these photos" if a deletion keeps failing.

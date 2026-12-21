@@ -4,6 +4,7 @@ import UIKit
 import Vision
 import UserNotifications
 import AVFAudio
+import AVFoundation
 
 /// Add this file to the wrapper's iOS App target and register the instance in its bridge.
 @objc(RewindPhotosPlugin)
@@ -19,6 +20,7 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getScreenshots", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSimilarGroups", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getSimilarVideos", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getVideoSource", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deleteAssets", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "scheduleReminder", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "cancelReminder", returnType: CAPPluginReturnPromise),
@@ -26,6 +28,9 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     private var foregroundObserver: NSObjectProtocol?
+    private var videoExport: AVAssetExportSession?
+    private var videoRequest = UUID()
+    private var exportedVideoURL: URL?
 
     private func reminderIdentifier(_ date: Date) -> String {
         let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
@@ -47,6 +52,8 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
 
     deinit {
         if let observer = foregroundObserver { NotificationCenter.default.removeObserver(observer) }
+        videoExport?.cancelExport()
+        if let url = exportedVideoURL { try? FileManager.default.removeItem(at: url) }
     }
 
     public override func load() {
@@ -123,6 +130,56 @@ public class RewindPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
             return false
         }
         return true
+    }
+
+    /// Only the selected video is requested. Scans still use poster frames only.
+    @objc func getVideoSource(_ call: CAPPluginCall) {
+        guard authorized(call) else { return }
+        guard let id = call.getString("id"), !id.isEmpty else { call.reject("Missing video ID"); return }
+        DispatchQueue.main.async {
+            let request = UUID()
+            self.videoRequest = request
+            self.videoExport?.cancelExport()
+            let options = PHFetchOptions()
+            options.includeAllBurstAssets = true
+            guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: options).firstObject,
+                  asset.mediaType == .video else { call.reject("This video is no longer available."); return }
+            let videoOptions = PHVideoRequestOptions()
+            videoOptions.version = .current
+            videoOptions.deliveryMode = .highQualityFormat
+            videoOptions.isNetworkAccessAllowed = true
+            PHImageManager.default().requestAVAsset(forVideo: asset, options: videoOptions) { avAsset, _, _ in
+                DispatchQueue.main.async {
+                    guard self.videoRequest == request else { call.reject("Video request replaced."); return }
+                    guard let avAsset = avAsset else { call.reject("This video couldn't be loaded from Photos."); return }
+                    // Ordinary videos play directly from Photos without copying the movie.
+                    if let source = avAsset as? AVURLAsset {
+                        call.resolve(["url": source.url.absoluteString])
+                        return
+                    }
+                    // Edited/composed assets have no file URL. Export only on explicit Play.
+                    guard let exporter = AVAssetExportSession(asset: avAsset, presetName: AVAssetExportPresetMediumQuality),
+                          exporter.supportedFileTypes.contains(.mp4) else { call.reject("This video can't be prepared for playback."); return }
+                    let url = FileManager.default.temporaryDirectory.appendingPathComponent("rewind-preview-\(UUID().uuidString).mp4")
+                    exporter.outputURL = url
+                    exporter.outputFileType = .mp4
+                    self.videoExport = exporter
+                    exporter.exportAsynchronously {
+                        DispatchQueue.main.async {
+                            guard exporter.status == .completed, self.videoRequest == request else {
+                                try? FileManager.default.removeItem(at: url)
+                                call.reject("This video couldn't be prepared for playback.")
+                                return
+                            }
+                            if let previous = self.exportedVideoURL { try? FileManager.default.removeItem(at: previous) }
+                            self.exportedVideoURL = url
+                            self.videoExport = nil
+                            call.resolve(["url": url.absoluteString])
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private func photos() -> PHFetchResult<PHAsset> {

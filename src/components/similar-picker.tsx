@@ -18,6 +18,7 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
   useEffect(() => {
     playbackRequest.current++;
     setPlayback(null);
+    return () => { playbackRequest.current++; };
   }, [previewIndex, g]);
   const group = groups[g];
   if (!group) return null;
@@ -150,7 +151,7 @@ export function SimilarPicker({ groups, onDone, saving, onReview }: { groups: Si
               />
             ))}
             {video && preview && activePlayback?.url && (
-              <video key={preview.id} aria-label={`Video ${previewIndex! + 1} playback`} src={activePlayback.url} poster={preview.uri} controls autoPlay playsInline preload="none" className="absolute inset-0 h-full w-full object-contain" onError={() => setPlayback({ id: preview.id, error: "This video couldn't be played. Try again." })} />
+              <video key={preview.id} aria-label={`Video ${(previewIndex ?? 0) + 1} playback`} src={activePlayback.url} poster={preview.uri} controls autoPlay playsInline preload="none" className="absolute inset-0 h-full w-full object-contain" onError={() => setPlayback({ id: preview.id, error: "This video couldn't be played. Try again." })} />
             )}
             <div className="pointer-events-none absolute left-3 top-3 z-10" aria-live="polite">
               <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold shadow-sm ${previewKept ? "bg-success-soft text-success" : "bg-destructive/90 text-destructive-foreground"}`}>
